@@ -519,9 +519,10 @@ export function DeliveryDialog({
       localAgent.codexAvailable,
   )
   const canUseMacAutomatically = macAgentReady && Boolean(effectiveLocalPath || localMacSelected)
+  const localAgentResolutionPending = executionMode === 'auto' && localAgent.checking
   const serverExecution =
     executionMode === 'server' ||
-    (executionMode === 'auto' && !canUseMacAutomatically)
+    (executionMode === 'auto' && !localAgentResolutionPending && !canUseMacAutomatically)
   const macExecution = !serverExecution
   const requirementContextIssue =
     selectedItem?.type === 'requirement'
@@ -1519,15 +1520,15 @@ export function DeliveryDialog({
             required
             hint={
               executionMode === 'auto'
-                ? serverExecution
-                  ? localAgent.checking
-                    ? '正在检测 Mac 代理；不可用时将使用服务器临时检出'
-                    : !macAgentReady
+                ? localAgentResolutionPending
+                  ? '正在检测 Mac 代理并决定执行位置'
+                  : serverExecution
+                    ? !macAgentReady
                       ? 'Mac 代理未就绪，将使用服务器临时检出'
                       : 'Mac 没有找到仓库，将使用服务器临时检出'
-                  : effectiveLocalPath
-                  ? '已配置 Mac 仓库路径，默认直接使用现有工作区；没有路径时自动回退到服务器临时检出'
-                  : 'Mac 代理会按 Git 地址搜索常用工作区；找不到该仓库时自动回退到服务器临时检出'
+                    : effectiveLocalPath
+                      ? '已配置 Mac 仓库路径，默认直接使用现有工作区；没有路径时自动回退到服务器临时检出'
+                      : 'Mac 代理会按 Git 地址搜索常用工作区；找不到该仓库时自动回退到服务器临时检出'
                 : serverExecution
                   ? cloudReadinessChecking
                     ? '正在检查服务器的 Git、Codex 和仓库主机白名单'
@@ -1636,12 +1637,14 @@ export function DeliveryDialog({
             >
               <div className="input-with-icon readonly-input">
                 <Terminal size={15} />
-                <span>
+                <span title={cloudReadiness?.reason}>
                   {cloudReadiness?.available
                     ? cloudReadiness.busy
                       ? '服务器正在执行其他交付'
                       : 'Git、Codex 和仓库白名单已就绪'
-                    : '服务器执行环境尚未就绪'}
+                    : cloudReadinessChecking
+                      ? '正在检查服务器执行环境'
+                      : cloudReadiness?.reason || '服务器执行环境尚未就绪'}
                 </span>
               </div>
             </Field>
