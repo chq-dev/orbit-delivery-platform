@@ -19,6 +19,7 @@ import type {
   BuildTriggerResult,
   FeishuAgentCommand,
   LocalProjectBuildResult,
+  ProjectBuild,
   Repository,
 } from '../types'
 import { Field, Modal } from './ui'
@@ -86,12 +87,14 @@ export function BuildDialog({
   titlePrefix = '内部编译',
   onClose,
   onConfigureRepository,
+  onBuildUpdated,
 }: {
   account: Account | null
   repository?: Repository
   titlePrefix?: string
   onClose: () => void
   onConfigureRepository?: () => void
+  onBuildUpdated?: (build: ProjectBuild) => void
 }) {
   const { feishuAgentClients, selectedFeishuAgentClientId, notify } = useData()
   const [mode, setMode] = useState<BuildMode>('jenkins')
@@ -221,10 +224,17 @@ export function BuildDialog({
         account.id,
         values,
         selectedFeishuAgentClientId,
+        repository?.id,
       )
       if (currentRequestId !== requestId.current) return
       setResult(nextResult)
       notify('项目编译已触发', `${nextResult.jobName} 已进入 Jenkins 构建队列`)
+      if (nextResult.projectBuildId) {
+        void api
+          .getProjectBuild(nextResult.projectBuildId)
+          .then((build) => onBuildUpdated?.(build))
+          .catch(() => undefined)
+      }
     } catch (nextError) {
       if (currentRequestId !== requestId.current) return
       setError(messageOf(nextError, '触发项目编译失败'))
@@ -233,7 +243,11 @@ export function BuildDialog({
     }
   }
 
-  const pollLocalCommand = async (commandId: string, token: number) => {
+  const pollLocalCommand = async (
+    commandId: string,
+    token: number,
+    projectBuildId: string,
+  ) => {
     let latest = localCommand
     while (token === localPollToken.current) {
       latest = await api.getAgentCommand(commandId)
@@ -262,6 +276,10 @@ export function BuildDialog({
     } else {
       setLocalError(nextResult.error || '本地编译或设备上传失败')
     }
+    void api
+      .getProjectBuild(projectBuildId)
+      .then((build) => onBuildUpdated?.(build))
+      .catch(() => undefined)
   }
 
   const submitLocalBuild = async () => {
@@ -272,13 +290,14 @@ export function BuildDialog({
     setLocalResult(null)
     setLocalError('')
     try {
-      const command = await api.startLocalProjectBuild(
+      const started = await api.startLocalProjectBuild(
         repository.id,
         selectedFeishuAgentClientId,
       )
       if (token !== localPollToken.current) return
-      setLocalCommand(command)
-      await pollLocalCommand(command.id, token)
+      setLocalCommand(started.command)
+      onBuildUpdated?.(started.build)
+      await pollLocalCommand(started.command.id, token, started.build.id)
     } catch (nextError) {
       if (token !== localPollToken.current) return
       setLocalStarting(false)

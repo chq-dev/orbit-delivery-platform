@@ -71,6 +71,53 @@ export interface BuildTriggerResult {
   queueUrl?: string
   triggeredAt: string
   parameters: string[]
+  projectBuildId?: string
+}
+
+export type ProjectBuildMode = 'jenkins' | 'local'
+export type ProjectBuildStatus = 'queued' | 'running' | 'success' | 'failed'
+
+export interface JenkinsBuildStatus {
+  status: ProjectBuildStatus
+  stage: string
+  buildNumber?: number
+  buildUrl?: string
+  building?: boolean
+  result?: string
+  durationMs?: number
+}
+
+export interface ProjectBuildResult {
+  trigger?: BuildTriggerResult
+  localBuild?: LocalProjectBuildResult
+  jenkins?: JenkinsBuildStatus
+}
+
+export interface ProjectBuild {
+  id: string
+  repoId: string
+  mode: ProjectBuildMode
+  status: ProjectBuildStatus
+  stage: string
+  message?: string
+  error?: string
+  accountId?: string
+  clientId?: string
+  agentCommandId?: string
+  jobName?: string
+  jobUrl?: string
+  queueUrl?: string
+  buildUrl?: string
+  result?: ProjectBuildResult
+  refreshError?: string
+  startedAt: string
+  updatedAt: string
+  finishedAt?: string
+}
+
+export interface LocalProjectBuildStart {
+  command: FeishuAgentCommand
+  build: ProjectBuild
 }
 
 export type WorkItemType = 'requirement' | 'defect'
@@ -344,6 +391,7 @@ export interface FeishuClientAgentHealth {
   projectBuildCapabilities?: {
     localBuildUpload?: boolean
     deviceType?: boolean
+    buildStatusRead?: boolean
   }
   codex?: {
     available: boolean
@@ -440,6 +488,7 @@ export type FeishuAgentCommandType =
   | 'delivery_start'
   | 'build_job_read'
   | 'build_trigger'
+  | 'build_status_read'
   | 'local_build_upload'
 export type FeishuAgentCommandStatus = 'pending' | 'running' | 'succeeded' | 'failed'
 

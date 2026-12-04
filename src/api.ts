@@ -12,6 +12,8 @@ import type {
   FeishuSyncTokenStatus,
   PipelineRun,
   PlatformKey,
+  ProjectBuild,
+  LocalProjectBuildStart,
   DeviceType,
   DeviceUploadMethod,
   Priority,
@@ -214,16 +216,31 @@ export const api = {
         clientId ? `?clientId=${encodeURIComponent(clientId)}` : ''
       }`,
     ),
-  triggerBuild: (id: string, parameters: Record<string, string>, clientId?: string) =>
+  triggerBuild: (
+    id: string,
+    parameters: Record<string, string>,
+    clientId?: string,
+    repoId?: string,
+  ) =>
     request<BuildTriggerResult>(`/accounts/${encodeURIComponent(id)}/build`, {
       method: 'POST',
-      body: JSON.stringify({ parameters, ...(clientId ? { clientId } : {}) }),
+      body: JSON.stringify({
+        parameters,
+        ...(clientId ? { clientId } : {}),
+        ...(repoId ? { repoId } : {}),
+      }),
     }),
   startLocalProjectBuild: (id: string, clientId?: string) =>
-    request<FeishuAgentCommand>(`/repositories/${encodeURIComponent(id)}/local-build`, {
+    request<LocalProjectBuildStart>(`/repositories/${encodeURIComponent(id)}/local-build`, {
       method: 'POST',
       body: JSON.stringify({ ...(clientId ? { clientId } : {}) }),
     }),
+  listProjectBuilds: (repoId: string, limit = 10) =>
+    request<ProjectBuild[]>(
+      `/repositories/${encodeURIComponent(repoId)}/builds?limit=${encodeURIComponent(String(limit))}`,
+    ),
+  getProjectBuild: (id: string) =>
+    request<ProjectBuild>(`/project-builds/${encodeURIComponent(id)}`),
   getAgentCommand: (id: string) =>
     request<FeishuAgentCommand>(
       `/integrations/feishu/agent/commands/${encodeURIComponent(id)}`,

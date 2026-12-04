@@ -77,6 +77,7 @@ test('新数据库只建表，不包含预置业务数据', () => {
   const tables = [
     'accounts',
     'repositories',
+    'project_builds',
     'work_items',
     'pipelines',
     'test_reports',

@@ -22,10 +22,27 @@ export type {
 export interface BuildAgentCommandRequest {
   accountId: string
   parameters?: Record<string, string>
+  queueUrl?: string
+  buildUrl?: string
 }
 
 export interface BuildAgentCommandPayload extends BuildAgentCommandRequest {
   spec: JenkinsBuildSpec
+}
+
+function buildStatusUrl(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  const text = requiredText(value, field, { max: 2_000 })
+  let parsed: URL
+  try {
+    parsed = new URL(text)
+  } catch {
+    throw unprocessable(`${field}格式不正确`)
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw unprocessable(`${field}仅支持 http/https 协议`)
+  }
+  return text
 }
 
 function buildParameters(value: unknown): Record<string, string> | undefined {
@@ -54,9 +71,13 @@ export function parseBuildAgentCommandRequest(value: unknown): BuildAgentCommand
   }
   const record = value as Record<string, unknown>
   const parameters = buildParameters(record.parameters)
+  const queueUrl = buildStatusUrl(record.queueUrl, 'Jenkins 队列地址')
+  const buildUrl = buildStatusUrl(record.buildUrl, 'Jenkins 构建地址')
   return {
     accountId: requiredText(record.accountId, '编译账号', { max: 200 }),
     ...(parameters ? { parameters } : {}),
+    ...(queueUrl ? { queueUrl } : {}),
+    ...(buildUrl ? { buildUrl } : {}),
   }
 }
 

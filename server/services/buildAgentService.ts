@@ -8,12 +8,17 @@ import {
   resolveCommandClientId,
 } from './feishuAgentBridgeService.js'
 import {
+  buildExecutionSpec,
   getBuildJob,
   parseBuildAgentCommandRequest,
   triggerBuild,
   type BuildJobInfo,
   type BuildTriggerResult,
 } from './buildService.js'
+import {
+  readJenkinsBuildStatus,
+  type JenkinsBuildStatus,
+} from './jenkinsService.js'
 
 const DEFAULT_BUILD_AGENT_TIMEOUT_MS = 60_000
 const POLL_INTERVAL_MS = 250
@@ -112,6 +117,25 @@ function selectBuild(result: Record<string, unknown>): BuildTriggerResult {
   return build as unknown as BuildTriggerResult
 }
 
+function selectBuildStatus(result: Record<string, unknown>): JenkinsBuildStatus {
+  const status = result.status
+  if (
+    !isRecord(status) ||
+    (status.status !== 'queued' &&
+      status.status !== 'running' &&
+      status.status !== 'success' &&
+      status.status !== 'failed') ||
+    typeof status.stage !== 'string'
+  ) {
+    throw new AppError(
+      502,
+      'BUILD_AGENT_RESPONSE_INVALID',
+      '执行客户端返回的构建状态格式不正确',
+    )
+  }
+  return status as unknown as JenkinsBuildStatus
+}
+
 async function runAgentBuild<T>(
   db: AppDatabase,
   type: 'build_job_read' | 'build_trigger',
@@ -174,6 +198,47 @@ export async function triggerBuildWithFallback(
       clientId,
       ownerUserId,
       selectBuild,
+    )
+  }
+}
+
+export async function readBuildStatusWithFallback(
+  db: AppDatabase,
+  vault: CredentialVault,
+  accountId: string,
+  queueUrl: string | undefined,
+  buildUrl: string | undefined,
+  clientId?: unknown,
+  ownerUserId?: string,
+): Promise<JenkinsBuildStatus> {
+  try {
+    return await readJenkinsBuildStatus(buildExecutionSpec(db, vault, accountId), {
+      ...(queueUrl ? { queueUrl } : {}),
+      ...(buildUrl ? { buildUrl } : {}),
+    })
+  } catch (error) {
+    if (!directUnavailable(error)) throw error
+    const request = parseBuildAgentCommandRequest({
+      accountId,
+      ...(queueUrl ? { queueUrl } : {}),
+      ...(buildUrl ? { buildUrl } : {}),
+    })
+    const agentClientId = resolveBuildAgentClientId(db, clientId, ownerUserId)
+    const agentStatus = getFeishuAgentBridgeStatus(db, agentClientId, ownerUserId)
+    if (agentStatus.health?.projectBuildCapabilities?.buildStatusRead !== true) {
+      throw unprocessable(
+        '执行客户端版本过旧，不支持刷新 Jenkins 构建状态；请更新本机代理后重试',
+      )
+    }
+    const command = enqueueFeishuAgentCommand(
+      db,
+      'build_status_read',
+      request,
+      agentClientId,
+      ownerUserId,
+    )
+    return waitForAgentBuildResult(db, command.id, (result) =>
+      selectBuildStatus(result.status as Record<string, unknown>),
     )
   }
 }

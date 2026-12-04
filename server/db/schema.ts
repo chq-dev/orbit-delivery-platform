@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 30
+export const SCHEMA_VERSION = 31
 
 export const schemaSql = `
 CREATE TABLE IF NOT EXISTS sequences (
@@ -66,6 +66,35 @@ CREATE TABLE IF NOT EXISTS repositories (
   updated_at TEXT NOT NULL,
   UNIQUE (owner_user_id, url)
 );
+
+CREATE TABLE IF NOT EXISTS project_builds (
+  id TEXT PRIMARY KEY,
+  owner_user_id TEXT NOT NULL DEFAULT '',
+  repo_id TEXT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
+  mode TEXT NOT NULL CHECK (mode IN ('jenkins', 'local')),
+  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'success', 'failed')),
+  stage TEXT NOT NULL,
+  message TEXT,
+  error TEXT,
+  account_id TEXT NOT NULL DEFAULT '',
+  client_id TEXT NOT NULL DEFAULT '',
+  agent_command_id TEXT NOT NULL DEFAULT '',
+  job_name TEXT NOT NULL DEFAULT '',
+  job_url TEXT NOT NULL DEFAULT '',
+  queue_url TEXT NOT NULL DEFAULT '',
+  build_url TEXT NOT NULL DEFAULT '',
+  result_json TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_builds_repo
+  ON project_builds(repo_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_project_builds_owner
+  ON project_builds(owner_user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_project_builds_agent_command
+  ON project_builds(agent_command_id);
 
 CREATE TABLE IF NOT EXISTS work_items (
   id TEXT PRIMARY KEY,
@@ -316,7 +345,7 @@ CREATE TABLE IF NOT EXISTS feishu_agent_commands (
   id TEXT PRIMARY KEY,
   owner_user_id TEXT NOT NULL DEFAULT '',
   client_id TEXT NOT NULL DEFAULT 'primary',
-  command_type TEXT NOT NULL CHECK (command_type IN ('login_start', 'feishu_mcp_login_start', 'sync', 'rotate_token', 'configure_repo_paths', 'delivery_start', 'build_job_read', 'build_trigger', 'local_build_upload')),
+  command_type TEXT NOT NULL CHECK (command_type IN ('login_start', 'feishu_mcp_login_start', 'sync', 'rotate_token', 'configure_repo_paths', 'delivery_start', 'build_job_read', 'build_trigger', 'build_status_read', 'local_build_upload')),
   status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'succeeded', 'failed')),
   payload_json TEXT,
   result_json TEXT,

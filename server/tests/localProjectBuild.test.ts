@@ -25,7 +25,7 @@ const CLIENT_ID = 'local-build-client'
 function health(localBuildUpload = true) {
   return {
     ok: true,
-    version: localBuildUpload ? 12 : 10,
+    version: localBuildUpload ? 13 : 10,
     config: {
       configured: true,
       platformBaseUrl: 'http://localhost:8787',
@@ -37,7 +37,11 @@ function health(localBuildUpload = true) {
     running: false,
     lastRun: null,
     pendingLogin: null,
-    projectBuildCapabilities: { localBuildUpload, deviceType: localBuildUpload },
+    projectBuildCapabilities: {
+      localBuildUpload,
+      deviceType: localBuildUpload,
+      buildStatusRead: localBuildUpload,
+    },
   }
 }
 

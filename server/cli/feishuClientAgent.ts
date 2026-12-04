@@ -47,6 +47,7 @@ import {
   type MeegleMcpPublicStatus,
 } from '../services/meegleMcpService.js'
 import {
+  readJenkinsBuildStatus,
   readJenkinsJob,
   triggerJenkinsJob,
   type JenkinsBuildSpec,
@@ -791,6 +792,7 @@ async function currentHealth(): Promise<{
   projectBuildCapabilities: {
     localBuildUpload: true
     deviceType: true
+    buildStatusRead: true
   }
   feishuMcp: FeishuMcpPublicStatus
   meegleMcp: MeegleMcpPublicStatus
@@ -808,7 +810,7 @@ async function currentHealth(): Promise<{
   const codexBinary = resolveCodexBinary()
   return {
     ok: true,
-    version: 12,
+    version: 13,
     config: {
       ...publicFeishuAgentConfig(config),
       ...(pendingPairing
@@ -835,6 +837,7 @@ async function currentHealth(): Promise<{
     projectBuildCapabilities: {
       localBuildUpload: true,
       deviceType: true,
+      buildStatusRead: true,
     },
     feishuMcp,
     meegleMcp: meegleMcp.status,
@@ -1899,6 +1902,7 @@ async function executeCommand(command: {
     | 'configure_repo_paths'
     | 'build_job_read'
     | 'build_trigger'
+    | 'build_status_read'
     | 'local_build_upload'
   payload?: unknown
 }): Promise<void> {
@@ -1923,6 +1927,14 @@ async function executeCommand(command: {
           buildSpecFromCommandPayload(command.payload),
           payload.parameters,
         ),
+      }
+    } else if (command.type === 'build_status_read') {
+      const payload = isRecord(command.payload) ? command.payload : {}
+      result = {
+        status: await readJenkinsBuildStatus(buildSpecFromCommandPayload(command.payload), {
+          queueUrl: text(payload.queueUrl) || undefined,
+          buildUrl: text(payload.buildUrl) || undefined,
+        }),
       }
     } else if (command.type === 'local_build_upload') {
       const config = readConfig()
@@ -2024,6 +2036,7 @@ async function sendHeartbeat(): Promise<void> {
           type !== 'delivery_start' &&
           type !== 'build_job_read' &&
           type !== 'build_trigger' &&
+          type !== 'build_status_read' &&
           type !== 'local_build_upload')
       ) {
         continue

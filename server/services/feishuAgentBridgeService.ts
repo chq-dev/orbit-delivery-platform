@@ -11,6 +11,7 @@ import {
 } from './buildService.js'
 import { parseLocalDeliveryAgentRequest } from './localDeliveryAgentService.js'
 import { parseLocalProjectBuildPayload } from './localProjectBuildPayload.js'
+import { syncProjectBuildFromAgentCommand } from './projectBuildState.js'
 import { syncLocalDeliveryPipelineFromAgentJob } from './localDeliveryService.js'
 
 export const DEFAULT_FEISHU_AGENT_CLIENT_ID = 'primary'
@@ -37,6 +38,7 @@ export type FeishuAgentCommandType =
   | 'delivery_start'
   | 'build_job_read'
   | 'build_trigger'
+  | 'build_status_read'
   | 'local_build_upload'
 export type FeishuAgentCommandStatus = 'pending' | 'running' | 'succeeded' | 'failed'
 
@@ -137,6 +139,7 @@ export interface FeishuAgentHealth {
   projectBuildCapabilities?: {
     localBuildUpload?: boolean
     deviceType?: boolean
+    buildStatusRead?: boolean
   }
   delivery?: FeishuAgentDeliveryJob | null
 }
@@ -443,6 +446,7 @@ export function sanitizeFeishuAgentHealth(value: unknown): FeishuAgentHealth {
     projectBuildCapabilities: {
       localBuildUpload: boolean(projectBuildCapabilities?.localBuildUpload),
       deviceType: boolean(projectBuildCapabilities?.deviceType),
+      buildStatusRead: boolean(projectBuildCapabilities?.buildStatusRead),
     },
     delivery: value.delivery === null ? null : sanitizeDeliveryJob(value.delivery),
   }
@@ -495,7 +499,11 @@ function claimPendingCommands(
     for (const row of rows) {
       if (update.run(now, now, row.id, clientId).changes !== 1) continue
       const command = publicCommand({ ...row, status: 'running', updated_at: now })
-      if (command.type === 'build_job_read' || command.type === 'build_trigger') {
+      if (
+        command.type === 'build_job_read' ||
+        command.type === 'build_trigger' ||
+        command.type === 'build_status_read'
+      ) {
         try {
           if (!vault) throw new Error('缺少编译凭据解密上下文')
           const request = parseBuildAgentCommandRequest(command.payload)
@@ -638,7 +646,10 @@ function commandOwnerUserId(
     if (!row && fallback) throw notFound('工作项')
     if (row?.owner_user_id) return row.owner_user_id
   }
-  if ((type === 'build_job_read' || type === 'build_trigger') && accountId) {
+  if (
+    (type === 'build_job_read' || type === 'build_trigger' || type === 'build_status_read') &&
+    accountId
+  ) {
     const row = (fallback
       ? db
           .prepare('SELECT owner_user_id FROM accounts WHERE id = ? AND owner_user_id = ?')
@@ -688,6 +699,7 @@ export function enqueueFeishuAgentCommand(
     'delivery_start',
     'build_job_read',
     'build_trigger',
+    'build_status_read',
     'local_build_upload',
   ]
   if (!supportedTypes.includes(type as FeishuAgentCommandType)) {
@@ -697,12 +709,15 @@ export function enqueueFeishuAgentCommand(
   const isBuildCommand =
     commandType === 'build_job_read' ||
     commandType === 'build_trigger' ||
+    commandType === 'build_status_read' ||
     commandType === 'local_build_upload'
   const clientId = resolveCommandClientId(db, requestedClientId, requestedOwnerUserId)
   const deliveryRequest =
     commandType === 'delivery_start' ? parseLocalDeliveryAgentRequest(payload) : undefined
   const credentialBuildCommand =
-    commandType === 'build_job_read' || commandType === 'build_trigger'
+    commandType === 'build_job_read' ||
+    commandType === 'build_trigger' ||
+    commandType === 'build_status_read'
   const buildRequest = credentialBuildCommand
     ? parseBuildAgentCommandRequest(payload)
     : undefined
@@ -926,6 +941,12 @@ export function completeFeishuAgentCommand(
       })
     }
   }
+  syncProjectBuildFromAgentCommand(db, {
+    commandId: id,
+    commandStatus: status,
+    result: payload.result,
+    error: finalError || undefined,
+  })
   return publicCommand({
     ...existing,
     status,

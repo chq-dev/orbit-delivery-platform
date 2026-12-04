@@ -44,6 +44,16 @@ export interface BuildTriggerResult {
   parameters: string[]
 }
 
+export interface JenkinsBuildStatus {
+  status: 'queued' | 'running' | 'success' | 'failed'
+  stage: string
+  buildNumber?: number
+  buildUrl?: string
+  building?: boolean
+  result?: string
+  durationMs?: number
+}
+
 export interface JenkinsBuildSpec {
   accountId: string
   jobUrl: string
@@ -317,4 +327,93 @@ export async function triggerJenkinsJob(
     triggeredAt: nowIso(),
     parameters: job.parameters.map((parameter) => parameter.name),
   }
+}
+
+interface JenkinsQueueItemResponse {
+  executable?: { number?: number; url?: string }
+  cancelled?: boolean
+}
+
+interface JenkinsBuildResponse {
+  number?: number
+  url?: string
+  building?: boolean
+  result?: string | null
+  duration?: number
+}
+
+interface JenkinsJobStatusResponse {
+  lastBuild?: { number?: number; url?: string }
+}
+
+async function readJenkinsBuildResponse(
+  spec: JenkinsBuildSpec,
+  buildUrl: string,
+): Promise<JenkinsBuildStatus> {
+  const url = new URL('api/json', buildUrl)
+  url.searchParams.set('tree', 'number,url,building,result,duration')
+  const response = await jenkinsFetch(spec, url)
+  assertJenkinsReadable(response, '读取构建状态')
+  const body = (await response.json()) as JenkinsBuildResponse
+  const status: JenkinsBuildStatus['status'] =
+    body.building === true
+      ? 'running'
+      : body.result === 'SUCCESS'
+        ? 'success'
+        : body.result
+          ? 'failed'
+          : 'running'
+  return {
+    status,
+    stage:
+      status === 'running'
+        ? 'Jenkins 正在构建'
+        : status === 'success'
+          ? 'Jenkins 构建成功'
+          : `Jenkins 构建结束：${body.result ?? 'UNKNOWN'}`,
+    ...(typeof body.number === 'number' ? { buildNumber: body.number } : {}),
+    buildUrl: body.url ?? buildUrl,
+    ...(typeof body.building === 'boolean' ? { building: body.building } : {}),
+    ...(body.result ? { result: body.result } : {}),
+    ...(typeof body.duration === 'number' ? { durationMs: body.duration } : {}),
+  }
+}
+
+export async function readJenkinsBuildStatus(
+  spec: JenkinsBuildSpec,
+  input: { queueUrl?: string; buildUrl?: string },
+): Promise<JenkinsBuildStatus> {
+  if (input.buildUrl) return readJenkinsBuildResponse(spec, input.buildUrl)
+
+  if (input.queueUrl) {
+    const queueApi = new URL('api/json', input.queueUrl)
+    queueApi.searchParams.set('tree', 'executable[number,url],cancelled')
+    const response = await jenkinsFetch(spec, queueApi)
+    assertJenkinsReadable(response, '读取构建队列')
+    const body = (await response.json()) as JenkinsQueueItemResponse
+    if (body.cancelled) {
+      return { status: 'failed', stage: 'Jenkins 构建队列已取消', result: 'CANCELLED' }
+    }
+    if (body.executable?.url) {
+      return readJenkinsBuildResponse(spec, body.executable.url)
+    }
+    return {
+      status: 'queued',
+      stage: '等待 Jenkins 分配执行节点',
+      ...(typeof body.executable?.number === 'number'
+        ? { buildNumber: body.executable.number }
+        : {}),
+    }
+  }
+
+  const jobUrl = new URL(spec.jobUrl)
+  const jobApi = new URL('api/json', jobUrl)
+  jobApi.searchParams.set('tree', 'lastBuild[number,url]')
+  const response = await jenkinsFetch(spec, jobApi)
+  assertJenkinsReadable(response, '读取最近构建')
+  const body = (await response.json()) as JenkinsJobStatusResponse
+  if (!body.lastBuild?.url) {
+    return { status: 'queued', stage: 'Jenkins 尚未返回构建记录' }
+  }
+  return readJenkinsBuildResponse(spec, body.lastBuild.url)
 }

@@ -33,6 +33,12 @@ import { getBuildJobWithFallback, triggerBuildWithFallback } from './services/bu
 import { triggerDeliveryBuild } from './services/deliveryBuildService.js'
 import { createLocalProjectBuildCommand } from './services/localProjectBuildService.js'
 import {
+  listProjectBuilds,
+  recordJenkinsProjectBuild,
+  recordLocalProjectBuild,
+  refreshProjectBuild,
+} from './services/projectBuildService.js'
+import {
   connectFeishu,
   disconnectFeishu,
   getFeishuStatus,
@@ -283,14 +289,44 @@ export function createApiRouter(db: AppDatabase, vault: CredentialVault): Router
     )
   })
 
-  router.post('/repositories/:id/local-build', (request, response) => {
-    const user = currentUser(request)
-    response.status(202).json(
-      createLocalProjectBuildCommand(
+  router.get('/repositories/:id/builds', (request, response) => {
+    response.json(
+      listProjectBuilds(
         db,
         request.params.id,
-        request.body?.clientId,
-        user.id,
+        currentUser(request).id,
+        Math.min(50, Math.max(1, Number(request.query.limit) || 10)),
+      ),
+    )
+  })
+
+  router.post('/repositories/:id/local-build', (request, response) => {
+    const user = currentUser(request)
+    const command = createLocalProjectBuildCommand(
+      db,
+      request.params.id,
+      request.body?.clientId,
+      user.id,
+    )
+    const build = recordLocalProjectBuild(
+      db,
+      {
+        repoId: request.params.id,
+        clientId: command.clientId,
+        commandId: command.id,
+      },
+      user.id,
+    )
+    response.status(202).json({ command, build })
+  })
+
+  router.get('/project-builds/:id', async (request, response) => {
+    response.json(
+      await refreshProjectBuild(
+        db,
+        vault,
+        request.params.id,
+        currentUser(request).id,
       ),
     )
   })
@@ -340,16 +376,57 @@ export function createApiRouter(db: AppDatabase, vault: CredentialVault): Router
   router.post('/accounts/:id/build', async (request, response) => {
     const user = currentUser(request)
     getAccount(db, request.params.id, user.id)
-    response.status(202).json(
-      await triggerBuildWithFallback(
+    const repoId =
+      typeof request.body?.repoId === 'string' && request.body.repoId.trim()
+        ? request.body.repoId.trim()
+        : undefined
+    let build
+    try {
+      const result = await triggerBuildWithFallback(
         db,
         vault,
         request.params.id,
         request.body?.parameters,
         request.body?.clientId,
         user.id,
-      ),
-    )
+      )
+      if (repoId) {
+        build = recordJenkinsProjectBuild(
+          db,
+          {
+            repoId,
+            accountId: request.params.id,
+            clientId:
+              typeof request.body?.clientId === 'string'
+                ? request.body.clientId
+                : undefined,
+            result,
+          },
+          user.id,
+        )
+      }
+      response.status(202).json({
+        ...result,
+        ...(build ? { projectBuildId: build.id } : {}),
+      })
+    } catch (error) {
+      if (repoId) {
+        recordJenkinsProjectBuild(
+          db,
+          {
+            repoId,
+            accountId: request.params.id,
+            clientId:
+              typeof request.body?.clientId === 'string'
+                ? request.body.clientId
+                : undefined,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          user.id,
+        )
+      }
+      throw error
+    }
   })
 
   router.get('/feishu/inbox', (request, response) => {

@@ -4015,6 +4015,75 @@ p {
   height: 24px;
 }
 
+.repo-build-latest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  padding: 9px 10px;
+  border: 1px solid #eceef3;
+  border-radius: 8px;
+  background: #fcfcfd;
+}
+
+.repo-build-latest > div {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.repo-build-latest small {
+  color: #9ba2b2;
+  font-size: 7px;
+}
+
+.repo-build-latest-copy {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+}
+
+.repo-build-latest-copy strong {
+  color: #545b71;
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.repo-build-latest-copy em {
+  overflow: hidden;
+  color: #8f96a8;
+  font-size: 7px;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-build-status-button {
+  height: 27px;
+  flex: 0 0 auto;
+  padding: 0 7px;
+  font-size: 7.5px;
+}
+
+.repo-build-latest-running,
+.repo-build-latest-queued {
+  border-color: #e2ddf5;
+  background: #fbfaff;
+}
+
+.repo-build-latest-success {
+  border-color: #d7eee9;
+  background: #f7fcfa;
+}
+
+.repo-build-latest-failed {
+  border-color: #f0dade;
+  background: #fff8f8;
+}
+
 .repo-card-footer {
   display: flex;
   align-items: center;
@@ -5600,6 +5669,111 @@ p {
 .local-build-step-card pre.stderr {
   color: #a64955;
   background: #fff6f7;
+}
+
+.project-build-status-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e5e7ef;
+  border-radius: 11px;
+  background: #fafbfc;
+}
+
+.project-build-status-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  color: #6b5bd2;
+  border-radius: 11px;
+  background: #eeeaff;
+}
+
+.project-build-status-hero > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.project-build-status-hero strong {
+  color: #444b61;
+  font-size: 10px;
+}
+
+.project-build-status-hero small {
+  color: #8e95a8;
+  font-size: 8px;
+}
+
+.project-build-success .project-build-status-icon {
+  color: #0f9f87;
+  background: #e1f7f1;
+}
+
+.project-build-failed .project-build-status-icon {
+  color: #c14d59;
+  background: #fff0f1;
+}
+
+.project-build-running .project-build-status-icon,
+.project-build-queued .project-build-status-icon {
+  color: #6b5bd2;
+  background: #eeeaff;
+}
+
+.build-refresh-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 11px;
+  padding: 8px 10px;
+  color: #9a6826;
+  border: 1px solid #f1dfc5;
+  border-radius: 8px;
+  background: #fff9ef;
+  font-size: 8px;
+  line-height: 1.55;
+}
+
+.project-build-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.project-build-meta > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px;
+  border: 1px solid #eceef3;
+  border-radius: 8px;
+  background: #fbfbfd;
+}
+
+.project-build-meta small {
+  color: #9ba2b2;
+  font-size: 7.5px;
+}
+
+.project-build-meta strong {
+  overflow: hidden;
+  color: #52596f;
+  font-size: 8px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-build-jenkins {
+  margin-top: 12px;
 }
 
 .build-state {
@@ -8502,6 +8676,19 @@ p {
 
   .build-mode-grid {
     grid-template-columns: 1fr;
+  }
+
+  .project-build-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .repo-build-latest {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .repo-build-status-button {
+    margin-left: 34px;
   }
 
   .repo-build-section-head {

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock3,
   Copy,
+  Eye,
   FolderGit2,
   GitBranch,
   GitFork,
@@ -16,8 +17,10 @@ import {
   Sparkles,
   TriangleAlert,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { api } from '../api'
 import { BuildDialog } from '../components/BuildDialog'
+import { ProjectBuildDialog } from '../components/ProjectBuildDialog'
 import { Field, Modal, StatusBadge } from '../components/ui'
 import { useDeliveryUi } from '../deliveryUi'
 import { useData } from '../store'
@@ -26,6 +29,7 @@ import type {
   DeviceType,
   DeviceUploadMethod,
   PageKey,
+  ProjectBuild,
   Repository,
 } from '../types'
 
@@ -75,6 +79,41 @@ export function Repositories({
     repo: Repository
     account: Account | null
   } | null>(null)
+  const [buildsByRepo, setBuildsByRepo] = useState<Record<string, ProjectBuild[]>>({})
+  const [statusBuild, setStatusBuild] = useState<ProjectBuild | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    if (repositories.length === 0) {
+      setBuildsByRepo({})
+      return
+    }
+    void Promise.all(
+      repositories.map(async (repo) => [
+        repo.id,
+        await api.listProjectBuilds(repo.id, 10).catch(() => []),
+      ] as const),
+    )
+      .then((entries) => {
+        if (cancelled) return
+        setBuildsByRepo(Object.fromEntries(entries))
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [repositories])
+
+  const mergeBuild = (build: ProjectBuild) => {
+    setBuildsByRepo((current) => {
+      const builds = current[build.repoId] ?? []
+      return {
+        ...current,
+        [build.repoId]: [build, ...builds.filter((entry) => entry.id !== build.id)].slice(0, 10),
+      }
+    })
+    setStatusBuild((current) => (current?.id === build.id ? build : current))
+  }
 
   const gitAccounts = accounts.filter((account) => account.platform === 'git')
   const buildAccounts = accounts.filter(
@@ -298,6 +337,7 @@ export function Repositories({
           )
           const repoRuns = pipelines.filter((run) => run.repoId === repo.id)
           const latestRun = repoRuns[0]
+          const latestBuild = buildsByRepo[repo.id]?.[0]
           return (
             <article className="repo-card card" key={repo.id}>
               <div className="repo-card-head">
@@ -392,6 +432,32 @@ export function Repositories({
                     aria-label="查看流水线"
                   >
                     <ArrowRight size={16} />
+                  </button>
+                )}
+              </div>
+
+              <div className={`repo-build-latest ${latestBuild ? `repo-build-latest-${latestBuild.status}` : ''}`}>
+                <span className="repo-run-icon">
+                  <Hammer size={16} />
+                </span>
+                <div>
+                  <small>最近一次编译</small>
+                  {latestBuild ? (
+                    <span className="repo-build-latest-copy">
+                      <strong>{latestBuild.mode === 'jenkins' ? 'Jenkins' : '本地编译'}</strong>
+                      <StatusBadge status={latestBuild.status} />
+                      <em>{latestBuild.stage}</em>
+                    </span>
+                  ) : (
+                    <strong>暂无编译记录</strong>
+                  )}
+                </div>
+                {latestBuild && (
+                  <button
+                    className="btn btn-quiet repo-build-status-button"
+                    onClick={() => setStatusBuild(latestBuild)}
+                  >
+                    <Eye size={14} /> 查看状态
                   </button>
                 )}
               </div>
@@ -571,11 +637,19 @@ export function Repositories({
         repository={buildTarget?.repo}
         titlePrefix="启动项目编译"
         onClose={() => setBuildTarget(null)}
+        onBuildUpdated={mergeBuild}
         onConfigureRepository={() => {
           const repo = buildTarget?.repo
           setBuildTarget(null)
           if (repo) openSettingsModal(repo)
         }}
+      />
+
+      <ProjectBuildDialog
+        build={statusBuild}
+        repositoryName={repositories.find((repo) => repo.id === statusBuild?.repoId)?.name}
+        onClose={() => setStatusBuild(null)}
+        onUpdated={mergeBuild}
       />
 
       <Modal
