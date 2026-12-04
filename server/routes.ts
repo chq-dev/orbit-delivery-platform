@@ -31,6 +31,7 @@ import {
 } from './services/accountService.js'
 import { getBuildJobWithFallback, triggerBuildWithFallback } from './services/buildAgentService.js'
 import { triggerDeliveryBuild } from './services/deliveryBuildService.js'
+import { createLocalProjectBuildCommand } from './services/localProjectBuildService.js'
 import {
   connectFeishu,
   disconnectFeishu,
@@ -45,6 +46,7 @@ import {
   completeFeishuAgentCommand,
   enqueueFeishuAgentCommand,
   getFeishuAgentBridgeStatus,
+  getFeishuAgentCommandForOwner,
   recordFeishuAgentHeartbeat,
   updateFeishuAgentCommandProgress,
 } from './services/feishuAgentBridgeService.js'
@@ -281,6 +283,18 @@ export function createApiRouter(db: AppDatabase, vault: CredentialVault): Router
     )
   })
 
+  router.post('/repositories/:id/local-build', (request, response) => {
+    const user = currentUser(request)
+    response.status(202).json(
+      createLocalProjectBuildCommand(
+        db,
+        request.params.id,
+        request.body?.clientId,
+        user.id,
+      ),
+    )
+  })
+
   router.get('/accounts', (request, response) => {
     response.json(listAccounts(db, currentUser(request).id))
   })
@@ -451,6 +465,12 @@ export function createApiRouter(db: AppDatabase, vault: CredentialVault): Router
       ok: true,
       ...heartbeat,
     })
+  })
+
+  router.get('/integrations/feishu/agent/commands/:id', (request, response) => {
+    response.json(
+      getFeishuAgentCommandForOwner(db, request.params.id, currentUser(request).id),
+    )
   })
 
   router.post('/integrations/feishu/agent/commands', (request, response) => {

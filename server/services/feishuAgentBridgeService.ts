@@ -10,6 +10,7 @@ import {
   parseBuildAgentCommandRequest,
 } from './buildService.js'
 import { parseLocalDeliveryAgentRequest } from './localDeliveryAgentService.js'
+import { parseLocalProjectBuildPayload } from './localProjectBuildPayload.js'
 import { syncLocalDeliveryPipelineFromAgentJob } from './localDeliveryService.js'
 
 export const DEFAULT_FEISHU_AGENT_CLIENT_ID = 'primary'
@@ -36,6 +37,7 @@ export type FeishuAgentCommandType =
   | 'delivery_start'
   | 'build_job_read'
   | 'build_trigger'
+  | 'local_build_upload'
 export type FeishuAgentCommandStatus = 'pending' | 'running' | 'succeeded' | 'failed'
 
 export interface FeishuAgentDeliveryStep {
@@ -131,6 +133,10 @@ export interface FeishuAgentHealth {
   deliveryCapabilities?: {
     defectResolutionArtifact?: boolean
     failureStageFromExecutor?: boolean
+  }
+  projectBuildCapabilities?: {
+    localBuildUpload?: boolean
+    deviceType?: boolean
   }
   delivery?: FeishuAgentDeliveryJob | null
 }
@@ -367,6 +373,9 @@ export function sanitizeFeishuAgentHealth(value: unknown): FeishuAgentHealth {
   const deliveryCapabilities = isRecord(value.deliveryCapabilities)
     ? value.deliveryCapabilities
     : null
+  const projectBuildCapabilities = isRecord(value.projectBuildCapabilities)
+    ? value.projectBuildCapabilities
+    : null
 
   return {
     ok: true,
@@ -430,6 +439,10 @@ export function sanitizeFeishuAgentHealth(value: unknown): FeishuAgentHealth {
     deliveryCapabilities: {
       defectResolutionArtifact: boolean(deliveryCapabilities?.defectResolutionArtifact),
       failureStageFromExecutor: boolean(deliveryCapabilities?.failureStageFromExecutor),
+    },
+    projectBuildCapabilities: {
+      localBuildUpload: boolean(projectBuildCapabilities?.localBuildUpload),
+      deviceType: boolean(projectBuildCapabilities?.deviceType),
     },
     delivery: value.delivery === null ? null : sanitizeDeliveryJob(value.delivery),
   }
@@ -675,31 +688,72 @@ export function enqueueFeishuAgentCommand(
     'delivery_start',
     'build_job_read',
     'build_trigger',
+    'local_build_upload',
   ]
   if (!supportedTypes.includes(type as FeishuAgentCommandType)) {
     throw unprocessable('不支持的代理命令')
   }
   const commandType = type as FeishuAgentCommandType
-  const isBuildCommand = commandType === 'build_job_read' || commandType === 'build_trigger'
+  const isBuildCommand =
+    commandType === 'build_job_read' ||
+    commandType === 'build_trigger' ||
+    commandType === 'local_build_upload'
   const clientId = resolveCommandClientId(db, requestedClientId, requestedOwnerUserId)
   const deliveryRequest =
     commandType === 'delivery_start' ? parseLocalDeliveryAgentRequest(payload) : undefined
-  const buildRequest = isBuildCommand ? parseBuildAgentCommandRequest(payload) : undefined
+  const credentialBuildCommand =
+    commandType === 'build_job_read' || commandType === 'build_trigger'
+  const buildRequest = credentialBuildCommand
+    ? parseBuildAgentCommandRequest(payload)
+    : undefined
+  const localBuildRequest =
+    commandType === 'local_build_upload'
+      ? parseLocalProjectBuildPayload(payload)
+      : undefined
   const paths = commandType === 'configure_repo_paths' && isRecord(payload)
     ? parseFeishuAgentRepoPaths(payload.repoPaths, true)
     : undefined
   if (commandType === 'configure_repo_paths' && (!paths || Object.keys(paths).length === 0)) {
     throw unprocessable('请配置至少一个本机仓库绝对路径')
   }
-  const commandPayload = paths ? { repoPaths: paths } : deliveryRequest ?? buildRequest
+  const commandPayload =
+    paths ? { repoPaths: paths } : deliveryRequest ?? buildRequest ?? localBuildRequest
   const payloadJson = commandPayload ? JSON.stringify(commandPayload) : null
-  const ownerUserId = commandOwnerUserId(
+  let ownerUserId = commandOwnerUserId(
     db,
     commandType,
     deliveryRequest?.workItemId,
     buildRequest?.accountId,
     requestedOwnerUserId ?? '',
   )
+  if (localBuildRequest) {
+    const repository = (requestedOwnerUserId
+      ? db
+          .prepare('SELECT owner_user_id FROM repositories WHERE id = ? AND owner_user_id = ?')
+          .get(localBuildRequest.repoId, requestedOwnerUserId)
+      : db
+          .prepare('SELECT owner_user_id FROM repositories WHERE id = ?')
+          .get(localBuildRequest.repoId)) as { owner_user_id: string } | undefined
+    if (!repository) throw notFound('代码仓库')
+    ownerUserId = repository.owner_user_id || ownerUserId
+  }
+  if (localBuildRequest) {
+    const state = db
+      .prepare(
+        'SELECT health_json FROM feishu_agent_state WHERE id = ? AND owner_user_id = ?',
+      )
+      .get(clientId, ownerUserId) as { health_json: string } | undefined
+    const health = state ? parseJson(state.health_json) : undefined
+    const capabilities =
+      isRecord(health) && isRecord(health.projectBuildCapabilities)
+        ? health.projectBuildCapabilities
+        : undefined
+    if (capabilities?.localBuildUpload !== true || capabilities.deviceType !== true) {
+      throw unprocessable(
+        '执行客户端版本过旧，不支持本地编译与设备上传；请重新安装或更新本机代理后重试',
+      )
+    }
+  }
   if (deliveryRequest?.autoClose) {
     assertDefectResolutionCapability(db, clientId, ownerUserId)
   }
@@ -769,6 +823,21 @@ export function getFeishuAgentCommand(db: AppDatabase, id: string): FeishuAgentC
   return publicCommand(row)
 }
 
+export function getFeishuAgentCommandForOwner(
+  db: AppDatabase,
+  id: string,
+  ownerUserId: string,
+): FeishuAgentCommand {
+  const row = db
+    .prepare(
+      `SELECT id, owner_user_id, client_id, command_type, status, payload_json, result_json, error, created_at, updated_at
+       FROM feishu_agent_commands WHERE id = ? AND owner_user_id = ?`,
+    )
+    .get(id, ownerUserId) as CommandRow | undefined
+  if (!row) throw notFound('代理命令')
+  return publicCommand(row)
+}
+
 export function completeFeishuAgentCommand(
   db: AppDatabase,
   id: string,
@@ -798,14 +867,26 @@ export function completeFeishuAgentCommand(
     isRecord(payload.result.job)
       ? optionalText(payload.result.job.error)
       : undefined
+  const localBuildResult =
+    isRecord(payload.result) && isRecord(payload.result.localBuild)
+      ? payload.result.localBuild
+      : undefined
+  const localBuildFailure =
+    existing.command_type === 'local_build_upload' && localBuildResult?.ok === false
+  const localBuildError = localBuildFailure
+    ? optionalText(localBuildResult?.error)
+    : undefined
   const status: FeishuAgentCommandStatus =
-    error || preserveDeliveryFailure || deliveryStatus === 'failed'
+    error || preserveDeliveryFailure || deliveryStatus === 'failed' || localBuildFailure
       ? 'failed'
       : deliveryStatus === 'running'
         ? 'running'
         : 'succeeded'
   const finalError =
-    error || deliveryError || (preserveDeliveryFailure ? existing.error || '' : '')
+    error ||
+    deliveryError ||
+    localBuildError ||
+    (preserveDeliveryFailure ? existing.error || '' : '')
   const now = nowIso()
   const resultJson =
     payload.result === undefined ? null : JSON.stringify(payload.result).slice(0, 64 * 1024)

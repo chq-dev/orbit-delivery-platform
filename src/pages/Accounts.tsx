@@ -10,27 +10,20 @@ import {
   LockKeyhole,
   MoreHorizontal,
   Pencil,
-  Play,
   Plus,
   Search,
   ShieldCheck,
   Trash2,
-  TriangleAlert,
   Upload,
   UserPlus,
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { api } from '../api'
+import { BuildDialog } from '../components/BuildDialog'
 import { FeishuIntegrationCard } from '../components/FeishuIntegrationCard'
 import { FeishuLiveSyncCard } from '../components/FeishuLiveSyncCard'
 import { platformMeta } from '../appConfig'
 import { useData } from '../store'
-import type {
-  Account,
-  BuildJobInfo,
-  BuildTriggerResult,
-  PlatformKey,
-} from '../types'
+import type { Account, PlatformKey } from '../types'
 import { Field, Modal, StatusBadge } from '../components/ui'
 
 const platformOrder: PlatformKey[] = ['git', 'figma', 'build', 'device', 'ruijie']
@@ -93,23 +86,6 @@ function parseImport(text: string) {
   return { rows, invalid }
 }
 
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback
-}
-
-function jenkinsSubpageUrl(baseUrl: string, subpath: string): string {
-  if (!baseUrl.trim()) return ''
-  try {
-    const url = new URL(baseUrl)
-    url.pathname = `${url.pathname.replace(/\/+$/, '')}/${subpath.replace(/^\/+/, '')}`
-    url.search = ''
-    url.hash = ''
-    return url.toString()
-  } catch {
-    return ''
-  }
-}
-
 export function Accounts() {
   const {
     accounts,
@@ -118,9 +94,6 @@ export function Accounts() {
     deleteAccount,
     importAccounts,
     testRuijie,
-    feishuAgentClients,
-    selectedFeishuAgentClientId,
-    notify,
   } = useData()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | PlatformKey>('all')
@@ -136,22 +109,8 @@ export function Accounts() {
   const [importText, setImportText] = useState('')
   const [importError, setImportError] = useState('')
   const [buildAccount, setBuildAccount] = useState<Account | null>(null)
-  const [buildJob, setBuildJob] = useState<BuildJobInfo | null>(null)
-  const [buildValues, setBuildValues] = useState<Record<string, string>>({})
-  const [buildLoading, setBuildLoading] = useState(false)
-  const [buildStarting, setBuildStarting] = useState(false)
-  const [buildError, setBuildError] = useState('')
-  const [buildResult, setBuildResult] = useState<BuildTriggerResult | null>(null)
   const [testingRuijieId, setTestingRuijieId] = useState<string>()
   const fileRef = useRef<HTMLInputElement>(null)
-  const buildRequestId = useRef(0)
-  const buildClientName = feishuAgentClients.find(
-    (client) => client.clientId === selectedFeishuAgentClientId,
-  )?.clientName
-  const buildWebUrl = buildAccount?.serviceUrl?.trim() ?? ''
-  const buildJobDisplayUrl = buildWebUrl || buildResult?.jobUrl || buildJob?.jobUrl || ''
-  const latestBuildUrl = jenkinsSubpageUrl(buildWebUrl, 'lastBuild/')
-  const buildQueueOrHistoryUrl = latestBuildUrl || buildResult?.queueUrl || ''
 
   const filtered = useMemo(
     () =>
@@ -259,60 +218,9 @@ export function Accounts() {
     }
   }
 
-  const openBuild = async (account: Account) => {
-    const requestId = ++buildRequestId.current
+  const openBuild = (account: Account) => {
     setActionMenuId(null)
     setBuildAccount(account)
-    setBuildJob(null)
-    setBuildValues({})
-    setBuildResult(null)
-    setBuildError('')
-    setBuildLoading(true)
-    try {
-      const job = await api.getBuildJob(account.id, selectedFeishuAgentClientId)
-      if (requestId !== buildRequestId.current) return
-      setBuildJob(job)
-      setBuildValues(
-        Object.fromEntries(job.parameters.map((parameter) => [parameter.name, parameter.defaultValue])),
-      )
-    } catch (error) {
-      if (requestId !== buildRequestId.current) return
-      setBuildError(messageOf(error, '读取编译任务失败'))
-    } finally {
-      if (requestId === buildRequestId.current) setBuildLoading(false)
-    }
-  }
-
-  const closeBuild = () => {
-    buildRequestId.current += 1
-    setBuildAccount(null)
-    setBuildJob(null)
-    setBuildValues({})
-    setBuildError('')
-    setBuildResult(null)
-    setBuildStarting(false)
-  }
-
-  const submitBuild = async () => {
-    if (!buildAccount || !buildJob || buildStarting) return
-    const requestId = buildRequestId.current
-    setBuildStarting(true)
-    setBuildError('')
-    try {
-      const result = await api.triggerBuild(
-        buildAccount.id,
-        buildValues,
-        selectedFeishuAgentClientId,
-      )
-      if (requestId !== buildRequestId.current) return
-      setBuildResult(result)
-      notify('内部编译已触发', `${result.jobName} 已进入 Jenkins 构建队列`)
-    } catch (error) {
-      if (requestId !== buildRequestId.current) return
-      setBuildError(messageOf(error, '触发内部编译失败'))
-    } finally {
-      if (requestId === buildRequestId.current) setBuildStarting(false)
-    }
   }
 
   const submitImport = async () => {
@@ -869,185 +777,10 @@ export function Accounts() {
           </div>
         )}
       </Modal>
-      <Modal
-        open={Boolean(buildAccount)}
-        onClose={closeBuild}
-        title={
-          buildResult
-            ? '编译任务已触发'
-            : `内部编译${buildJob ? ` · ${buildJob.name}` : ''}`
-        }
-        subtitle={
-          buildResult
-            ? `${buildResult.jobName} 已进入 Jenkins 构建队列`
-            : buildLoading
-              ? '正在连接 Jenkins 并读取构建参数'
-              : '确认本次工程编译参数后提交至 Jenkins'
-        }
-        size="md"
-        footer={
-          <>
-            <span className="modal-footer-hint">
-              <ShieldCheck size={15} /> 编译凭据仅由平台与受信执行客户端使用
-              {' · '}
-              {buildClientName ?? selectedFeishuAgentClientId ?? '直连失败时自动选择在线客户端'}
-            </span>
-            <div className="modal-footer-actions">
-              <button className="btn btn-secondary" onClick={closeBuild}>
-                {buildResult ? '关闭' : '取消'}
-              </button>
-              {!buildResult && buildJob && (
-                <button
-                  className="btn btn-primary"
-                  onClick={() => void submitBuild()}
-                  disabled={buildStarting || buildLoading || !buildJob.buildable}
-                >
-                  <Play size={15} /> {buildStarting ? '正在提交…' : '执行编译'}
-                </button>
-              )}
-              {!buildResult && !buildJob && !buildLoading && buildError && buildAccount && (
-                <button className="btn btn-primary" onClick={() => void openBuild(buildAccount)}>
-                  重新读取
-                </button>
-              )}
-            </div>
-          </>
-        }
-      >
-        {buildLoading ? (
-          <div className="build-state">
-            <Hammer size={21} />
-            <strong>正在读取 Jenkins 任务</strong>
-            <p>将自动加载任务地址与参数默认值。</p>
-          </div>
-        ) : buildResult ? (
-          <>
-            <div className="build-result-card">
-              <span className="build-result-icon">
-                <CheckCircle2 size={22} />
-              </span>
-              <div>
-                <strong>{buildResult.jobName} 已进入构建队列</strong>
-                <p>
-                  {new Date(buildResult.triggeredAt).toLocaleString('zh-CN')} · 已提交{' '}
-                  {buildResult.parameters.length} 个编译参数
-                </p>
-              </div>
-            </div>
-            <div className="build-result-links">
-              {buildQueueOrHistoryUrl && (
-                <a
-                  className="btn btn-secondary"
-                  href={buildQueueOrHistoryUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <ExternalLink size={14} /> {latestBuildUrl ? '查看最新构建' : '查看构建队列'}
-                </a>
-              )}
-              <a
-                className="btn btn-secondary"
-                href={buildJobDisplayUrl || buildResult.jobUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <ExternalLink size={14} /> 打开 Jenkins 任务
-              </a>
-            </div>
-          </>
-        ) : !buildJob ? (
-          <div className="build-state build-state-error">
-            <TriangleAlert size={21} />
-            <strong>无法读取编译任务</strong>
-            <p>{buildError || '请检查编译账号服务地址和凭据配置。'}</p>
-          </div>
-        ) : (
-          <>
-            <div className="build-job-summary">
-              <span className="build-job-icon">
-                <Hammer size={18} />
-              </span>
-              <div>
-                <strong>{buildJob.name}</strong>
-                <small title={buildJobDisplayUrl || buildJob.jobUrl}>
-                  {buildJobDisplayUrl || buildJob.jobUrl}
-                </small>
-              </div>
-              <span className="build-parameter-count">{buildJob.parameters.length} 个参数</span>
-            </div>
-            {buildJob.parameters.length === 0 ? (
-              <div className="form-note">
-                <Play size={14} /> <strong>该任务无需参数</strong>，可直接执行编译。
-              </div>
-            ) : (
-              buildJob.parameters.map((parameter) => (
-                <Field
-                  key={parameter.name}
-                  label={parameter.name}
-                  hint={parameter.description}
-                >
-                  {parameter.choices?.length ? (
-                    <select
-                      value={buildValues[parameter.name] ?? parameter.defaultValue}
-                      onChange={(event) =>
-                        setBuildValues((current) => ({
-                          ...current,
-                          [parameter.name]: event.target.value,
-                        }))
-                      }
-                    >
-                      {parameter.choices.map((choice) => (
-                        <option key={choice} value={choice}>
-                          {choice}
-                        </option>
-                      ))}
-                    </select>
-                  ) : parameter.type === 'BooleanParameterDefinition' ? (
-                    <select
-                      value={buildValues[parameter.name] ?? parameter.defaultValue}
-                      onChange={(event) =>
-                        setBuildValues((current) => ({
-                          ...current,
-                          [parameter.name]: event.target.value,
-                        }))
-                      }
-                    >
-                      <option value="true">true</option>
-                      <option value="false">false</option>
-                    </select>
-                  ) : parameter.type === 'TextParameterDefinition' ? (
-                    <textarea
-                      rows={3}
-                      value={buildValues[parameter.name] ?? parameter.defaultValue}
-                      onChange={(event) =>
-                        setBuildValues((current) => ({
-                          ...current,
-                          [parameter.name]: event.target.value,
-                        }))
-                      }
-                    />
-                  ) : (
-                    <input
-                      type={parameter.type.toLowerCase().includes('password') ? 'password' : 'text'}
-                      value={buildValues[parameter.name] ?? parameter.defaultValue}
-                      onChange={(event) =>
-                        setBuildValues((current) => ({
-                          ...current,
-                          [parameter.name]: event.target.value,
-                        }))
-                      }
-                    />
-                  )}
-                </Field>
-              ))
-            )}
-            {buildError && <div className="form-error">{buildError}</div>}
-            {!buildJob.buildable && (
-              <div className="form-error">该 Jenkins 任务当前不可构建，请检查任务状态或权限。</div>
-            )}
-          </>
-        )}
-      </Modal>
+      <BuildDialog
+        account={buildAccount}
+        onClose={() => setBuildAccount(null)}
+      />
     </div>
   )
 }

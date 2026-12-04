@@ -7,6 +7,7 @@ import {
   FolderGit2,
   GitBranch,
   GitFork,
+  Hammer,
   Link2,
   Pencil,
   Plus,
@@ -16,10 +17,17 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { BuildDialog } from '../components/BuildDialog'
 import { Field, Modal, StatusBadge } from '../components/ui'
 import { useDeliveryUi } from '../deliveryUi'
 import { useData } from '../store'
-import type { PageKey, Repository } from '../types'
+import type {
+  Account,
+  DeviceType,
+  DeviceUploadMethod,
+  PageKey,
+  Repository,
+} from '../types'
 
 const repoColors = ['#5b5ce2', '#0f9f87', '#2575d9', '#e07a2f']
 
@@ -56,7 +64,17 @@ export function Repositories({
   const [localPathDraft, setLocalPathDraft] = useState('')
   const [buildEnabledDraft, setBuildEnabledDraft] = useState(true)
   const [buildAccountDraft, setBuildAccountDraft] = useState('')
+  const [localBuildCommandDraft, setLocalBuildCommandDraft] = useState('')
+  const [deviceTypeDraft, setDeviceTypeDraft] = useState<DeviceType>('AC')
+  const [deviceUploadMethodDraft, setDeviceUploadMethodDraft] =
+    useState<DeviceUploadMethod>('https')
+  const [deviceAddressDraft, setDeviceAddressDraft] = useState('')
+  const [deviceUploadCommandDraft, setDeviceUploadCommandDraft] = useState('')
   const [branchSaving, setBranchSaving] = useState(false)
+  const [buildTarget, setBuildTarget] = useState<{
+    repo: Repository
+    account: Account | null
+  } | null>(null)
 
   const gitAccounts = accounts.filter((account) => account.platform === 'git')
   const buildAccounts = accounts.filter(
@@ -80,6 +98,25 @@ export function Repositories({
       (entry) => entry.repoId === repo.id && entry.status !== '已关闭',
     )
     openDeliveryDialog(item?.id)
+  }
+
+  const openProjectBuild = (repo: Repository) => {
+    const account =
+      buildAccounts.find((entry) => entry.id === repo.buildAccountId) ??
+      buildAccounts[0] ??
+      null
+    const localConfigured = Boolean(
+      repo.localBuildCommand && repo.deviceAddress && repo.deviceUploadCommand,
+    )
+    if (!account && !localConfigured) {
+      notify(
+        '未配置编译方式',
+        '请先绑定 Jenkins 编译账号，或在仓库配置中填写本地编译与设备上传指令。',
+        'warning',
+      )
+      return
+    }
+    setBuildTarget({ repo, account })
   }
 
   const inferName = (value: string) => {
@@ -128,6 +165,11 @@ export function Repositories({
     setLocalPathDraft(repo.localPath)
     setBuildEnabledDraft(repo.buildEnabled)
     setBuildAccountDraft(repo.buildAccountId)
+    setLocalBuildCommandDraft(repo.localBuildCommand)
+    setDeviceTypeDraft(repo.deviceType)
+    setDeviceUploadMethodDraft(repo.deviceUploadMethod)
+    setDeviceAddressDraft(repo.deviceAddress)
+    setDeviceUploadCommandDraft(repo.deviceUploadCommand)
   }
 
   const submitSettings = async () => {
@@ -139,6 +181,11 @@ export function Repositories({
         localPath: localPathDraft.trim(),
         buildEnabled: buildEnabledDraft,
         buildAccountId: buildAccountDraft,
+        localBuildCommand: localBuildCommandDraft,
+        deviceType: deviceTypeDraft,
+        deviceUploadMethod: deviceUploadMethodDraft,
+        deviceAddress: deviceAddressDraft,
+        deviceUploadCommand: deviceUploadCommandDraft,
       })
       setBranchRepo(null)
     } catch {
@@ -243,6 +290,12 @@ export function Repositories({
         {filtered.map((repo, index) => {
           const account = accounts.find((entry) => entry.id === repo.accountId)
           const buildAccount = accounts.find((entry) => entry.id === repo.buildAccountId)
+          const projectBuildAccount =
+            buildAccounts.find((entry) => entry.id === repo.buildAccountId) ?? buildAccounts[0]
+          const projectBuildAvailable = Boolean(
+            projectBuildAccount ||
+              (repo.localBuildCommand && repo.deviceAddress && repo.deviceUploadCommand),
+          )
           const repoRuns = pipelines.filter((run) => run.repoId === repo.id)
           const latestRun = repoRuns[0]
           return (
@@ -301,7 +354,7 @@ export function Repositories({
                   <strong>{account?.username ?? '未绑定'}</strong>
                 </div>
                 <div>
-                  <small>系统编译</small>
+                  <small>推送后编译</small>
                   <strong>
                     {repo.buildEnabled
                       ? `启用 · ${
@@ -344,9 +397,23 @@ export function Repositories({
               </div>
 
               <div className="repo-card-footer">
-                <button className="btn btn-quiet" onClick={() => openSettingsModal(repo)}>
-                  <Settings2 size={15} /> 配置
-                </button>
+                <div className="repo-card-footer-actions">
+                  <button className="btn btn-quiet" onClick={() => openSettingsModal(repo)}>
+                    <Settings2 size={15} /> 配置
+                  </button>
+                  <button
+                    className="btn btn-quiet repo-build-button"
+                    onClick={() => openProjectBuild(repo)}
+                    disabled={!projectBuildAvailable}
+                    title={
+                      projectBuildAvailable
+                        ? '选择 Jenkins 远程编译或本地编译并上传设备'
+                        : '请先配置 Jenkins 编译账号或本地编译与设备上传指令'
+                    }
+                  >
+                    <Hammer size={15} /> 启动编译
+                  </button>
+                </div>
                 <button className="btn btn-soft-primary" onClick={() => openDelivery(repo)}>
                   发起交付 <ArrowRight size={15} />
                 </button>
@@ -499,6 +566,18 @@ export function Repositories({
         </div>
       </Modal>
 
+      <BuildDialog
+        account={buildTarget?.account ?? null}
+        repository={buildTarget?.repo}
+        titlePrefix="启动项目编译"
+        onClose={() => setBuildTarget(null)}
+        onConfigureRepository={() => {
+          const repo = buildTarget?.repo
+          setBuildTarget(null)
+          if (repo) openSettingsModal(repo)
+        }}
+      />
+
       <Modal
         open={branchRepo !== null}
         onClose={() => setBranchRepo(null)}
@@ -587,6 +666,79 @@ export function Repositories({
             ))}
           </select>
         </Field>
+
+        <div className="repo-build-section">
+          <div className="repo-build-section-head">
+            <span>
+              <Hammer size={16} />
+              <strong>本地编译与设备上传</strong>
+            </span>
+            <small>由在线执行客户端在仓库目录中依次执行两条 Shell 指令</small>
+          </div>
+          <Field
+            label="本地编译命令"
+            hint="从客户端代码路径执行，例如 npm run build、make 或 ./build.sh"
+          >
+            <textarea
+              rows={3}
+              value={localBuildCommandDraft}
+              onChange={(event) => setLocalBuildCommandDraft(event.target.value)}
+              placeholder="npm run build"
+            />
+          </Field>
+          <div className="field-row-3">
+            <Field label="设备类型" hint="上传时通过 $DEVICE_TYPE 传给指令">
+              <select
+                value={deviceTypeDraft}
+                onChange={(event) => setDeviceTypeDraft(event.target.value as DeviceType)}
+              >
+                <option value="AC">AC</option>
+                <option value="AP">AP</option>
+                <option value="SWITCH">SWITCH</option>
+              </select>
+            </Field>
+            <Field label="设备上传方式">
+              <select
+                value={deviceUploadMethodDraft}
+                onChange={(event) =>
+                  setDeviceUploadMethodDraft(event.target.value as DeviceUploadMethod)
+                }
+              >
+                <option value="https">HTTPS</option>
+                <option value="ssh">SSH</option>
+              </select>
+            </Field>
+            <Field
+              label="设备地址"
+              hint={
+                deviceUploadMethodDraft === 'https'
+                  ? 'HTTPS 上传地址'
+                  : 'SSH 目标，例如 admin@host:22'
+              }
+            >
+              <input
+                value={deviceAddressDraft}
+                onChange={(event) => setDeviceAddressDraft(event.target.value)}
+                placeholder={
+                  deviceUploadMethodDraft === 'https'
+                    ? 'https://192.168.1.1/upload'
+                    : 'admin@192.168.1.1'
+                }
+              />
+            </Field>
+          </div>
+          <Field
+            label="设备上传指令"
+            hint="在仓库目录执行；可使用 $DEVICE_TYPE、$DEVICE_ADDRESS 和 $DEVICE_UPLOAD_METHOD。HTTPS 示例：curl -f -F file=@dist/firmware.bin $DEVICE_ADDRESS；SSH 示例：scp dist/firmware.bin $DEVICE_ADDRESS:/tmp/"
+          >
+            <textarea
+              rows={3}
+              value={deviceUploadCommandDraft}
+              onChange={(event) => setDeviceUploadCommandDraft(event.target.value)}
+              placeholder='curl -f -F file=@dist/firmware.bin "$DEVICE_ADDRESS"'
+            />
+          </Field>
+        </div>
       </Modal>
 
     </div>

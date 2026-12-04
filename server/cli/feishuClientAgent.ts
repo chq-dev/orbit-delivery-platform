@@ -73,6 +73,7 @@ import {
   materializeDeliveryScreenshots,
   parseDeliveryScreenshots,
 } from '../services/deliveryContextAssets.js'
+import { executeLocalProjectBuild } from '../services/localProjectBuildExecutor.js'
 import {
   DELIVERY_SCREENSHOT_REQUEST_MAX_BYTES,
   MAX_DELIVERY_SCREENSHOTS,
@@ -221,6 +222,14 @@ const deliveryTimeoutMs = positiveInteger(
   210 * 60_000,
 )
 const meegleCommand = process.env.MEEGLE_BIN?.trim() || 'meegle'
+const localBuildTimeoutMs = positiveInteger(
+  process.env.LOCAL_BUILD_TIMEOUT_MS,
+  30 * 60_000,
+)
+const deviceUploadTimeoutMs = positiveInteger(
+  process.env.DEVICE_UPLOAD_TIMEOUT_MS,
+  10 * 60_000,
+)
 const meegleHost = process.env.MEEGLE_HOST?.trim() || 'project.feishu.cn'
 const npmCommand = process.env.NPM_BIN?.trim() || 'npm'
 const workspaceRoot = process.cwd()
@@ -572,6 +581,7 @@ async function pollAgentPairing(): Promise<void> {
 interface RunCommandOptions {
   signal?: AbortSignal
   onSpawn?: (pid: number | undefined) => void
+  cwd?: string
 }
 
 function runCommand(
@@ -587,7 +597,7 @@ function runCommand(
       command,
       args,
       {
-        cwd: workspaceRoot,
+        cwd: options.cwd ?? workspaceRoot,
         env,
         stdio: ['pipe', 'pipe', 'pipe'],
         detached: process.platform !== 'win32',
@@ -778,6 +788,10 @@ async function currentHealth(): Promise<{
     defectResolutionArtifact: true
     failureStageFromExecutor: true
   }
+  projectBuildCapabilities: {
+    localBuildUpload: true
+    deviceType: true
+  }
   feishuMcp: FeishuMcpPublicStatus
   meegleMcp: MeegleMcpPublicStatus
   codex: {
@@ -794,7 +808,7 @@ async function currentHealth(): Promise<{
   const codexBinary = resolveCodexBinary()
   return {
     ok: true,
-    version: 10,
+    version: 12,
     config: {
       ...publicFeishuAgentConfig(config),
       ...(pendingPairing
@@ -817,6 +831,10 @@ async function currentHealth(): Promise<{
     deliveryCapabilities: {
       defectResolutionArtifact: true,
       failureStageFromExecutor: true,
+    },
+    projectBuildCapabilities: {
+      localBuildUpload: true,
+      deviceType: true,
     },
     feishuMcp,
     meegleMcp: meegleMcp.status,
@@ -1881,6 +1899,7 @@ async function executeCommand(command: {
     | 'configure_repo_paths'
     | 'build_job_read'
     | 'build_trigger'
+    | 'local_build_upload'
   payload?: unknown
 }): Promise<void> {
   try {
@@ -1903,6 +1922,24 @@ async function executeCommand(command: {
         build: await triggerJenkinsJob(
           buildSpecFromCommandPayload(command.payload),
           payload.parameters,
+        ),
+      }
+    } else if (command.type === 'local_build_upload') {
+      const config = readConfig()
+      if (!config) throw new Error('本机代理尚未绑定平台同步密钥')
+      const raw = isRecord(command.payload) ? command.payload : {}
+      const repoId = text(raw.repoId)
+      const mappedLocalPath = repoId ? config.repoPaths[repoId] : ''
+      result = {
+        localBuild: await executeLocalProjectBuild(
+          {
+            ...raw,
+            localPath: mappedLocalPath || raw.localPath,
+          },
+          {
+            buildTimeoutMs: localBuildTimeoutMs,
+            uploadTimeoutMs: deviceUploadTimeoutMs,
+          },
         ),
       }
     } else {
@@ -1986,7 +2023,8 @@ async function sendHeartbeat(): Promise<void> {
           type !== 'configure_repo_paths' &&
           type !== 'delivery_start' &&
           type !== 'build_job_read' &&
-          type !== 'build_trigger')
+          type !== 'build_trigger' &&
+          type !== 'local_build_upload')
       ) {
         continue
       }

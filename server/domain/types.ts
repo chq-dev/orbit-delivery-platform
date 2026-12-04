@@ -1,6 +1,8 @@
 export type PlatformKey = 'git' | 'figma' | 'feishu' | 'build' | 'device' | 'ruijie'
 export type AccountStatus = 'active' | 'expiring'
 export type RepositoryStatus = 'healthy' | 'warning'
+export type DeviceUploadMethod = 'https' | 'ssh'
+export type DeviceType = 'AC' | 'AP' | 'SWITCH'
 export type WorkItemType = 'requirement' | 'defect'
 export type WorkItemStatus = '待处理' | '进行中' | '已交付' | '已关闭'
 export type Priority = '紧急' | '高' | '中' | '低'
@@ -34,6 +36,11 @@ export interface Repository {
   localPath: string
   buildEnabled: boolean
   buildAccountId: string
+  localBuildCommand: string
+  deviceType: DeviceType
+  deviceUploadMethod: DeviceUploadMethod
+  deviceAddress: string
+  deviceUploadCommand: string
   language: string
   accountId: string
   lastSync: string

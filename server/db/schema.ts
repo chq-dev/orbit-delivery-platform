@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 28
+export const SCHEMA_VERSION = 30
 
 export const schemaSql = `
 CREATE TABLE IF NOT EXISTS sequences (
@@ -52,6 +52,11 @@ CREATE TABLE IF NOT EXISTS repositories (
   local_path TEXT NOT NULL DEFAULT '',
   build_enabled INTEGER NOT NULL DEFAULT 1 CHECK (build_enabled IN (0, 1)),
   build_account_id TEXT NOT NULL DEFAULT '',
+  local_build_command TEXT NOT NULL DEFAULT '',
+  device_type TEXT NOT NULL DEFAULT 'AC' CHECK (device_type IN ('AC', 'AP', 'SWITCH')),
+  device_upload_method TEXT NOT NULL DEFAULT 'https' CHECK (device_upload_method IN ('https', 'ssh')),
+  device_address TEXT NOT NULL DEFAULT '',
+  device_upload_command TEXT NOT NULL DEFAULT '',
   language TEXT NOT NULL,
   account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
   last_sync TEXT NOT NULL,
@@ -311,7 +316,7 @@ CREATE TABLE IF NOT EXISTS feishu_agent_commands (
   id TEXT PRIMARY KEY,
   owner_user_id TEXT NOT NULL DEFAULT '',
   client_id TEXT NOT NULL DEFAULT 'primary',
-  command_type TEXT NOT NULL CHECK (command_type IN ('login_start', 'feishu_mcp_login_start', 'sync', 'rotate_token', 'configure_repo_paths', 'delivery_start', 'build_job_read', 'build_trigger')),
+  command_type TEXT NOT NULL CHECK (command_type IN ('login_start', 'feishu_mcp_login_start', 'sync', 'rotate_token', 'configure_repo_paths', 'delivery_start', 'build_job_read', 'build_trigger', 'local_build_upload')),
   status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'succeeded', 'failed')),
   payload_json TEXT,
   result_json TEXT,

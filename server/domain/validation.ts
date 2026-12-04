@@ -55,3 +55,11 @@ export function httpUrl(value: unknown, field: string): string {
   }
   return text
 }
+
+export function httpsUrl(value: unknown, field: string): string {
+  const text = httpUrl(value, field)
+  if (new URL(text).protocol !== 'https:') {
+    throw unprocessable(`${field}必须使用 HTTPS 协议`)
+  }
+  return text
+}

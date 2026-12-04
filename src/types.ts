@@ -13,6 +13,8 @@ export interface AuthUser {
 }
 
 export type PlatformKey = 'git' | 'figma' | 'feishu' | 'build' | 'device' | 'ruijie'
+export type DeviceUploadMethod = 'https' | 'ssh'
+export type DeviceType = 'AC' | 'AP' | 'SWITCH'
 
 export interface Repository {
   id: string
@@ -22,6 +24,11 @@ export interface Repository {
   localPath: string
   buildEnabled: boolean
   buildAccountId: string
+  localBuildCommand: string
+  deviceType: DeviceType
+  deviceUploadMethod: DeviceUploadMethod
+  deviceAddress: string
+  deviceUploadCommand: string
   language: string
   accountId: string
   lastSync: string
@@ -334,6 +341,10 @@ export interface FeishuClientAgentHealth {
     reason?: string
   }
   delivery?: LocalDeliveryJob | null
+  projectBuildCapabilities?: {
+    localBuildUpload?: boolean
+    deviceType?: boolean
+  }
   codex?: {
     available: boolean
     path?: string
@@ -390,6 +401,28 @@ export interface LocalDeliveryJob {
   error?: string
 }
 
+export interface LocalProjectBuildStepResult {
+  command: string
+  exitCode: number
+  timedOut: boolean
+  durationMs: number
+  stdout: string
+  stderr: string
+}
+
+export interface LocalProjectBuildResult {
+  ok: boolean
+  repoId: string
+  localPath: string
+  deviceType: DeviceType
+  uploadMethod: DeviceUploadMethod
+  deviceAddress: string
+  build: LocalProjectBuildStepResult
+  upload?: LocalProjectBuildStepResult
+  error?: string
+  completedAt: string
+}
+
 export interface FeishuClientAgentState {
   checking: boolean
   online: boolean
@@ -405,6 +438,9 @@ export type FeishuAgentCommandType =
   | 'rotate_token'
   | 'configure_repo_paths'
   | 'delivery_start'
+  | 'build_job_read'
+  | 'build_trigger'
+  | 'local_build_upload'
 export type FeishuAgentCommandStatus = 'pending' | 'running' | 'succeeded' | 'failed'
 
 export interface FeishuAgentCommand {

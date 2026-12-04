@@ -95,7 +95,13 @@ TRUST_PROXY=true REQUIRE_HTTPS=true npm run start:server
   恰好一个才会自动选择；多个在线客户端必须在页面明确选择。
 - Jenkins 账号密码只在服务端解密，并通过心跳响应下发给选中的本机代理，不返回浏览器，也不写入
   代理命令表；生产环境应使用 HTTPS 保护平台与代理之间的通道。
-- `BUILD_AGENT_TIMEOUT_MS` 可调整等待本机代理返回编译结果的超时，默认 60000 毫秒。
+- `BUILD_AGENT_TIMEOUT_MS` 可调整等待本机代理返回 Jenkins 触发结果的超时，默认 60000 毫秒。
+- 代码仓库的“启动编译”支持两种方式：Jenkins 远程编译；或由在线执行客户端在仓库目录运行本地编译命令，
+  成功后再按 HTTPS/SSH 上传指令推送指定设备。本地目录优先使用所选执行客户端的仓库路径映射，
+  未配置映射时回退平台仓库路径。设备目标支持 `AC`、`AP`、`SWITCH` 类型，上传指令可使用
+  `$DEVICE_TYPE`、`$DEVICE_ADDRESS` 与 `$DEVICE_UPLOAD_METHOD`，命令在仓库目录执行。
+- `LOCAL_BUILD_TIMEOUT_MS` 控制本地编译超时，默认 1800000 毫秒；`DEVICE_UPLOAD_TIMEOUT_MS`
+  控制设备上传超时，默认 600000 毫秒。
 - 仅能通过 HTTP(S) 代理访问时，在服务端环境变量配置 `BUILD_PROXY_URL=http://proxy.example.com:8080`
   后重启服务；未配置时保持直连。
 - Jenkins 使用自签名证书或私有 CA 时，可通过 `NODE_EXTRA_CA_CERTS=/path/to/ca.pem` 让 Node.js 信任。
@@ -429,7 +435,7 @@ npm run typecheck:server
 
 - **代码仓库**：录入 Git 地址、默认分支、本地代码路径、语言与认证账号，支持分支和本地路径修改、仓库健康状态和最近交付查看。
 - **平台账号**：统一管理 Git、Figma、编译系统、设备端账号；支持增删改、服务地址配置与 CSV/TXT 批量导入。
-- **内部编译**：编译系统账号可绑定 Jenkins 任务地址，页面读取 `SERIES`、`PRODUCT`、`TARGET_ROOT`、`BRANCHES` 等任务参数默认值并直接触发工程构建；账号凭据只在服务端解密使用。
+- **内部编译**：代码仓库卡片的“启动编译”提供两种模式：直接调用 Jenkins，或由在线执行客户端在仓库目录执行本地编译并运行 HTTPS/SSH 设备上传指令。Jenkins 模式支持读取 `SERIES`、`PRODUCT`、`TARGET_ROOT`、`BRANCHES` 等任务参数；本地模式支持匹配 `AC`、`AP`、`SWITCH` 设备类型，通过 `$DEVICE_TYPE` 传给上传指令，并回传真实退出码和日志。
 - **飞书项目接入**：支持后端直连、官方 Meegle CLI 跨服务器外部同步和页面绑定；同步结果直接更新需求与缺陷列表，支持定时刷新、事件回调和缺陷关闭状态回写。
 - **飞书 MCP**：本机代理在 Codex 启动时注入官方 `lark-mcp`，可按需读取飞书文档/Wiki/IM；配置、登录态和无 Secret 泄漏的状态展示均可在页面看到。
 - **Meegle MCP**：本机代理注入只读 Meegle MCP，Codex 可按标题、状态、负责人和日期实时查询项目需求/缺陷，不向浏览器暴露登录 Token。

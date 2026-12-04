@@ -3,6 +3,7 @@ import type {
   BuildJobInfo,
   BuildTriggerResult,
   DefectResolution,
+  FeishuAgentCommand,
   FeishuInboxItem,
   FeishuAgentPairingSummary,
   FeishuIntegrationStatus,
@@ -11,6 +12,8 @@ import type {
   FeishuSyncTokenStatus,
   PipelineRun,
   PlatformKey,
+  DeviceType,
+  DeviceUploadMethod,
   Priority,
   Repository,
   RuijieConnectionResult,
@@ -54,6 +57,11 @@ export interface RepositoryInput {
   localPath?: string
   buildEnabled?: boolean
   buildAccountId?: string
+  localBuildCommand?: string
+  deviceType?: DeviceType
+  deviceUploadMethod?: DeviceUploadMethod
+  deviceAddress?: string
+  deviceUploadCommand?: string
   language: string
   accountId: string
 }
@@ -63,6 +71,11 @@ export interface RepositorySettingsInput {
   localPath?: string
   buildEnabled?: boolean
   buildAccountId?: string
+  localBuildCommand?: string
+  deviceType?: DeviceType
+  deviceUploadMethod?: DeviceUploadMethod
+  deviceAddress?: string
+  deviceUploadCommand?: string
 }
 
 export interface AccountInput {
@@ -206,6 +219,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ parameters, ...(clientId ? { clientId } : {}) }),
     }),
+  startLocalProjectBuild: (id: string, clientId?: string) =>
+    request<FeishuAgentCommand>(`/repositories/${encodeURIComponent(id)}/local-build`, {
+      method: 'POST',
+      body: JSON.stringify({ ...(clientId ? { clientId } : {}) }),
+    }),
+  getAgentCommand: (id: string) =>
+    request<FeishuAgentCommand>(
+      `/integrations/feishu/agent/commands/${encodeURIComponent(id)}`,
+    ),
   importAccounts: (accounts: AccountInput[]) =>
     request<ImportResult<Account>>('/accounts/import', {
       method: 'POST',
