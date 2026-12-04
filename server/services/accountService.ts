@@ -268,6 +268,16 @@ export function updateAccount(
       )
     }
   }
+  if (platform !== 'device') {
+    const deviceRepository = db
+      .prepare('SELECT name FROM repositories WHERE device_account_id = ? LIMIT 1')
+      .get(id) as { name: string } | undefined
+    if (deviceRepository) {
+      throw conflict(
+        `账号正在作为仓库「${deviceRepository.name}」的设备账号，不能改为其他平台`,
+      )
+    }
+  }
 
   const encrypted = password
     ? vault.encrypt(password)
@@ -323,6 +333,14 @@ export function deleteAccount(db: AppDatabase, id: string, ownerUserId?: string)
   if (buildRepository) {
     throw conflict(
       `账号正在作为仓库「${buildRepository.name}」的编译系统，请先调整仓库编译配置后再删除`,
+    )
+  }
+  const deviceRepository = db
+    .prepare('SELECT id, name FROM repositories WHERE device_account_id = ? LIMIT 1')
+    .get(id) as { id: string; name: string } | undefined
+  if (deviceRepository) {
+    throw conflict(
+      `账号正在作为仓库「${deviceRepository.name}」的设备账号，请先调整仓库设备配置后再删除`,
     )
   }
   db.prepare('DELETE FROM accounts WHERE id = ?').run(id)

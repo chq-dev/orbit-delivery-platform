@@ -25,6 +25,7 @@ export interface Repository {
   buildEnabled: boolean
   buildAccountId: string
   localBuildCommand: string
+  deviceAccountId: string
   deviceType: DeviceType
   deviceUploadMethod: DeviceUploadMethod
   deviceAddress: string
@@ -392,6 +393,8 @@ export interface FeishuClientAgentHealth {
     localBuildUpload?: boolean
     deviceType?: boolean
     buildStatusRead?: boolean
+    projectCommandDiscovery?: boolean
+    deviceAccountCredentials?: boolean
   }
   codex?: {
     available: boolean
@@ -467,6 +470,8 @@ export interface LocalProjectBuildResult {
   deviceAddress: string
   build: LocalProjectBuildStepResult
   upload?: LocalProjectBuildStepResult
+  commandSource?: 'manual' | 'project' | 'mixed'
+  projectScopes?: ('web' | 'lua')[]
   error?: string
   completedAt: string
 }

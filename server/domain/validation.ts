@@ -63,3 +63,23 @@ export function httpsUrl(value: unknown, field: string): string {
   }
   return text
 }
+
+export function httpsDeviceTarget(value: unknown, field: string): string {
+  const text = requiredText(value, field, { max: 2_000 })
+  if (/\s/.test(text)) throw unprocessable(`${field}不能包含空白字符`)
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text)
+  const candidate = hasScheme ? text : `https://${text}`
+  let parsed: URL
+  try {
+    parsed = new URL(candidate)
+  } catch {
+    throw unprocessable(`${field}必须是 host[:port] 或合法的 HTTPS URL`)
+  }
+  if (parsed.protocol !== 'https:') {
+    throw unprocessable(`${field}必须使用 HTTPS 协议`)
+  }
+  if (!hasScheme && (parsed.pathname !== '/' || parsed.search || parsed.hash)) {
+    throw unprocessable(`${field}使用 host[:port] 时不能包含路径或参数`)
+  }
+  return text
+}

@@ -29,7 +29,8 @@ test('交付提示词包含工作项配置的设计稿或设计说明', () => {
     localBuildCommand: '',
     deviceType: 'AC',
     deviceUploadMethod: 'https',
-    deviceAddress: '',
+    deviceAddress: 'https://192.168.1.10:4443/upload',
+    deviceAccountId: 'device-account-1',
     deviceUploadCommand: '',
     language: 'Vue 3 + Lua',
     accountId: 'account-1',
@@ -42,6 +43,11 @@ test('交付提示词包含工作项配置的设计稿或设计说明', () => {
 
   assert.match(instruction, /Design reference: \/Users\/chenhuaqu\/sme\/sme-main\/docs\/req-1082-design\.md/)
   assert.match(instruction, /read it before writing the design report/)
+  assert.match(instruction, /Local device target: AC via HTTPS at https:\/\/192\.168\.1\.10:4443\/upload using device account device-account-1/)
+  assert.match(instruction, /No local command override is configured/)
+  assert.match(instruction, /web\/package\.json for build\/build:web/)
+  assert.match(instruction, /lua\/tools\/package\.json for tar:ac\|tar:ap\|tar:switch/)
+  assert.match(instruction, /account supplies the username and password/)
 })
 
 test('交付提示词包含需求拆解与截图附件路径', () => {

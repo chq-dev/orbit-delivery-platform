@@ -60,6 +60,7 @@ export interface RepositoryInput {
   buildEnabled?: boolean
   buildAccountId?: string
   localBuildCommand?: string
+  deviceAccountId?: string
   deviceType?: DeviceType
   deviceUploadMethod?: DeviceUploadMethod
   deviceAddress?: string
@@ -74,6 +75,7 @@ export interface RepositorySettingsInput {
   buildEnabled?: boolean
   buildAccountId?: string
   localBuildCommand?: string
+  deviceAccountId?: string
   deviceType?: DeviceType
   deviceUploadMethod?: DeviceUploadMethod
   deviceAddress?: string

@@ -5,6 +5,7 @@ import {
   type LocalProjectBuildResult,
   type LocalProjectBuildStepResult,
 } from './localProjectBuildPayload.js'
+import { resolveLocalProjectBuildCommands } from './localProjectBuildCommands.js'
 
 interface ShellResult {
   stdout: string
@@ -122,8 +123,14 @@ export async function executeLocalProjectBuild(
     throw new Error(`客户端代码路径不存在或不是目录：${payload.localPath}`)
   }
 
+  const plan = resolveLocalProjectBuildCommands({
+    ...payload,
+    deviceUsername: payload.deviceSpec?.username,
+    devicePassword: payload.deviceSpec?.password,
+  })
   const env: NodeJS.ProcessEnv = {
     ...process.env,
+    ...plan.env,
     ORBIT_REPO_ID: payload.repoId,
     ORBIT_LOCAL_PATH: payload.localPath,
     DEVICE_TYPE: payload.deviceType,
@@ -134,7 +141,7 @@ export async function executeLocalProjectBuild(
     ORBIT_DEVICE_UPLOAD_METHOD: payload.uploadMethod,
   }
   const build = await runStep(
-    payload.buildCommand,
+    plan.buildCommand,
     payload.localPath,
     env,
     options.buildTimeoutMs,
@@ -147,6 +154,8 @@ export async function executeLocalProjectBuild(
       deviceType: payload.deviceType,
       uploadMethod: payload.uploadMethod,
       deviceAddress: payload.deviceAddress,
+      commandSource: plan.source,
+      projectScopes: plan.scopes,
       build,
       error: build.timedOut
         ? `本地编译超时（${Math.round(options.buildTimeoutMs / 1_000)} 秒）`
@@ -156,7 +165,7 @@ export async function executeLocalProjectBuild(
   }
 
   const upload = await runStep(
-    payload.uploadCommand,
+    plan.uploadCommand,
     payload.localPath,
     env,
     options.uploadTimeoutMs,
@@ -169,6 +178,8 @@ export async function executeLocalProjectBuild(
     deviceType: payload.deviceType,
     uploadMethod: payload.uploadMethod,
     deviceAddress: payload.deviceAddress,
+    commandSource: plan.source,
+    projectScopes: plan.scopes,
     build,
     upload,
     error: ok

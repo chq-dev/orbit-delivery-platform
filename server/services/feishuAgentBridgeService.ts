@@ -4,6 +4,7 @@ import { isPrimaryUser } from '../db/ownership.js'
 import { errorMessage, notFound, unprocessable } from '../domain/errors.js'
 import { nowIso } from '../domain/time.js'
 import { parseFeishuAgentRepoPaths } from './feishuAgentConfig.js'
+import { getAccount, getAccountSecret } from './accountService.js'
 import type { CredentialVault } from '../security/vault.js'
 import {
   buildAgentCommandPayload,
@@ -140,6 +141,8 @@ export interface FeishuAgentHealth {
     localBuildUpload?: boolean
     deviceType?: boolean
     buildStatusRead?: boolean
+    projectCommandDiscovery?: boolean
+    deviceAccountCredentials?: boolean
   }
   delivery?: FeishuAgentDeliveryJob | null
 }
@@ -447,6 +450,8 @@ export function sanitizeFeishuAgentHealth(value: unknown): FeishuAgentHealth {
       localBuildUpload: boolean(projectBuildCapabilities?.localBuildUpload),
       deviceType: boolean(projectBuildCapabilities?.deviceType),
       buildStatusRead: boolean(projectBuildCapabilities?.buildStatusRead),
+      projectCommandDiscovery: boolean(projectBuildCapabilities?.projectCommandDiscovery),
+      deviceAccountCredentials: boolean(projectBuildCapabilities?.deviceAccountCredentials),
     },
     delivery: value.delivery === null ? null : sanitizeDeliveryJob(value.delivery),
   }
@@ -508,6 +513,36 @@ function claimPendingCommands(
           if (!vault) throw new Error('缺少编译凭据解密上下文')
           const request = parseBuildAgentCommandRequest(command.payload)
           command.payload = buildAgentCommandPayload(db, vault, request)
+        } catch (error) {
+          db.prepare(
+            `UPDATE feishu_agent_commands
+             SET status = 'failed', error = ?, updated_at = ?, completed_at = ?
+             WHERE id = ?`,
+          ).run(errorMessage(error).slice(0, 4_000), now, now, row.id)
+          continue
+        }
+      }
+      if (command.type === 'local_build_upload') {
+        try {
+          if (!vault) throw new Error('缺少设备凭据解密上下文')
+          const request = parseLocalProjectBuildPayload(command.payload)
+          if (!request.deviceAccountId) throw new Error('本地编译命令缺少设备账号')
+          const account = getAccount(
+            db,
+            request.deviceAccountId,
+            row.owner_user_id || undefined,
+          )
+          if (account.platform !== 'device') {
+            throw new Error('仓库关联账号不是设备平台账号')
+          }
+          command.payload = {
+            ...request,
+            deviceSpec: {
+              accountId: account.id,
+              username: account.username,
+              password: getAccountSecret(db, vault, account.id),
+            },
+          }
         } catch (error) {
           db.prepare(
             `UPDATE feishu_agent_commands
@@ -763,9 +798,14 @@ export function enqueueFeishuAgentCommand(
       isRecord(health) && isRecord(health.projectBuildCapabilities)
         ? health.projectBuildCapabilities
         : undefined
-    if (capabilities?.localBuildUpload !== true || capabilities.deviceType !== true) {
+    if (
+      capabilities?.localBuildUpload !== true ||
+      capabilities.deviceType !== true ||
+      capabilities.projectCommandDiscovery !== true ||
+      capabilities.deviceAccountCredentials !== true
+    ) {
       throw unprocessable(
-        '执行客户端版本过旧，不支持本地编译与设备上传；请重新安装或更新本机代理后重试',
+        '执行客户端版本过旧，不支持项目命令自动发现或设备账号下发；请重新安装或更新本机代理后重试',
       )
     }
   }

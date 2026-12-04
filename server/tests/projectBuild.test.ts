@@ -30,7 +30,7 @@ afterEach(() => {
 function health() {
   return {
     ok: true,
-    version: 13,
+    version: 15,
     config: {
       configured: true,
       platformBaseUrl: 'http://localhost:8787',
@@ -46,6 +46,8 @@ function health() {
       localBuildUpload: true,
       deviceType: true,
       buildStatusRead: true,
+      projectCommandDiscovery: true,
+      deviceAccountCredentials: true,
     },
   }
 }
@@ -59,6 +61,12 @@ function fixture() {
     password: 'git-secret',
     label: 'Git',
   })
+  const deviceAccount = createAccount(db, vault, {
+    platform: 'device',
+    username: 'admin',
+    password: 'device-secret',
+    label: '测试设备',
+  })
   const repository = createRepository(db, {
     name: 'sme-main',
     url: 'https://git.example.com/sme/sme-main.git',
@@ -67,11 +75,11 @@ function fixture() {
     language: 'Vue 3 + Lua',
     accountId: gitAccount.id,
   })
-  return { db, vault, repository }
+  return { db, vault, deviceAccount, repository }
 }
 
 test('本地编译状态持久化并可在关闭后再次查看', () => {
-  const { db, repository } = fixture()
+  const { db, deviceAccount, repository } = fixture()
   try {
     recordFeishuAgentHeartbeat(db, {
       clientId: CLIENT_ID,
@@ -80,6 +88,7 @@ test('本地编译状态持久化并可在关闭后再次查看', () => {
     })
     updateRepositorySettings(db, repository.id, {
       localBuildCommand: 'make',
+      deviceAccountId: deviceAccount.id,
       deviceType: 'AP',
       deviceUploadMethod: 'https',
       deviceAddress: 'https://192.168.1.10/upload',

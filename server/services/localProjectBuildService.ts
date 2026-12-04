@@ -15,14 +15,11 @@ export function createLocalProjectBuildCommand(
   ownerUserId?: string,
 ): FeishuAgentCommand {
   const repository = getRepository(db, repoId, ownerUserId)
-  if (!repository.localBuildCommand) {
-    throw unprocessable('请先在仓库配置中填写本地编译命令')
-  }
   if (!repository.deviceAddress) {
     throw unprocessable('请先在仓库配置中填写设备地址')
   }
-  if (!repository.deviceUploadCommand) {
-    throw unprocessable('请先在仓库配置中填写设备上传指令')
+  if (!repository.deviceAccountId) {
+    throw unprocessable('请先在仓库配置中选择设备账号')
   }
 
   const clientId = resolveCommandClientId(db, requestedClientId, ownerUserId)
@@ -30,6 +27,7 @@ export function createLocalProjectBuildCommand(
     repoId: repository.id,
     localPath: repository.localPath,
     buildCommand: repository.localBuildCommand,
+    deviceAccountId: repository.deviceAccountId,
     deviceType: repository.deviceType,
     uploadMethod: repository.deviceUploadMethod,
     deviceAddress: repository.deviceAddress,

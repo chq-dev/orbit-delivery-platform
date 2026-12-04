@@ -23,6 +23,7 @@ const repository: Repository = {
   buildEnabled: true,
   buildAccountId: '',
   localBuildCommand: '',
+  deviceAccountId: '',
   deviceType: 'AC',
   deviceUploadMethod: 'https',
   deviceAddress: '',

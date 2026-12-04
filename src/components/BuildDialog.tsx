@@ -44,11 +44,7 @@ function jenkinsSubpageUrl(baseUrl: string, subpath: string): string {
 }
 
 function localBuildConfigured(repository: Repository | undefined): boolean {
-  return Boolean(
-    repository?.localBuildCommand &&
-      repository.deviceAddress &&
-      repository.deviceUploadCommand,
-  )
+  return Boolean(repository?.deviceAddress && repository.deviceAccountId)
 }
 
 function localResultFrom(command: FeishuAgentCommand): LocalProjectBuildResult | null {
@@ -96,7 +92,7 @@ export function BuildDialog({
   onConfigureRepository?: () => void
   onBuildUpdated?: (build: ProjectBuild) => void
 }) {
-  const { feishuAgentClients, selectedFeishuAgentClientId, notify } = useData()
+  const { accounts, feishuAgentClients, selectedFeishuAgentClientId, notify } = useData()
   const [mode, setMode] = useState<BuildMode>('jenkins')
   const [job, setJob] = useState<BuildJobInfo | null>(null)
   const [values, setValues] = useState<Record<string, string>>({})
@@ -201,7 +197,7 @@ export function BuildDialog({
     activeMode === 'local'
       ? configuredForLocalBuild
         ? `${effectiveLocalPath} · ${repository?.deviceType} · ${repository?.deviceUploadMethod.toUpperCase()} · ${repository?.deviceAddress}`
-        : '请先补充本地编译命令、设备地址和上传指令'
+        : '请先补充远端设备地址和设备账号'
       : result
         ? `${result.jobName} 已进入 Jenkins 构建队列`
         : loading
@@ -402,8 +398,8 @@ export function BuildDialog({
               <strong>本地编译 + 设备上传</strong>
               <small>
                 {configuredForLocalBuild
-                  ? `${repository.deviceType} · ${repository.deviceUploadMethod.toUpperCase()} · ${repository.deviceAddress}`
-                  : '尚未配置本地编译与上传指令'}
+                  ? `项目脚本 · ${repository.deviceType} · ${repository.deviceUploadMethod.toUpperCase()} · ${repository.deviceAddress}`
+                  : '尚未配置远端设备地址'}
               </small>
             </span>
             <span className="build-mode-check">
@@ -419,7 +415,7 @@ export function BuildDialog({
             <div className="build-state build-state-error">
               <TriangleAlert size={21} />
               <strong>本地编译尚未配置完整</strong>
-              <p>请配置客户端代码路径、本地编译命令、设备地址和设备上传指令。</p>
+              <p>请配置客户端代码路径、远端设备地址和设备账号；编译与上传命令会自动读取项目 package.json。</p>
               {onConfigureRepository && (
                 <button className="btn btn-secondary" onClick={onConfigureRepository}>
                   前往仓库配置 <ArrowRight size={15} />
@@ -435,11 +431,19 @@ export function BuildDialog({
                 </div>
                 <div>
                   <small>编译命令</small>
-                  <code>{repository?.localBuildCommand}</code>
+                  <code>{repository?.localBuildCommand || '自动读取 web/package.json 或 lua/tools/package.json'}</code>
                 </div>
                 <div>
                   <small>设备类型</small>
                   <code>{repository?.deviceType}</code>
+                </div>
+                <div>
+                  <small>设备账号</small>
+                  <code>
+                    {accounts.find((entry) => entry.id === repository?.deviceAccountId)?.label ||
+                      repository?.deviceAccountId ||
+                      '未选择'}
+                  </code>
                 </div>
                 <div>
                   <small>上传目标</small>
@@ -449,7 +453,7 @@ export function BuildDialog({
                 </div>
                 <div>
                   <small>上传指令</small>
-                  <code>{repository?.deviceUploadCommand}</code>
+                  <code>{repository?.deviceUploadCommand || '自动执行项目 myac / myap / mysw 上传脚本'}</code>
                 </div>
               </div>
 
@@ -457,7 +461,7 @@ export function BuildDialog({
                 <div className="build-state local-build-running">
                   <LoaderCircle size={22} className="spin" />
                   <strong>正在执行本地编译并上传设备</strong>
-                  <p>执行客户端会先运行编译命令，成功后再执行设备上传指令。</p>
+                  <p>执行客户端会运行项目原生编译脚本，成功后再执行项目原生设备上传脚本。</p>
                 </div>
               )}
 

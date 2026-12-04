@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createDatabase } from '../db/database.js'
 import { AppError } from '../domain/errors.js'
 import { CredentialVault } from '../security/vault.js'
-import { createAccount } from '../services/accountService.js'
+import { createAccount, deleteAccount } from '../services/accountService.js'
 import {
   completeFeishuAgentCommand,
   getFeishuAgentCommandForOwner,
   recordFeishuAgentHeartbeat,
 } from '../services/feishuAgentBridgeService.js'
+import { resolveLocalProjectBuildCommands } from '../services/localProjectBuildCommands.js'
 import { createLocalProjectBuildCommand } from '../services/localProjectBuildService.js'
 import { executeLocalProjectBuild } from '../services/localProjectBuildExecutor.js'
 import { parseLocalProjectBuildPayload } from '../services/localProjectBuildPayload.js'
@@ -25,7 +27,7 @@ const CLIENT_ID = 'local-build-client'
 function health(localBuildUpload = true) {
   return {
     ok: true,
-    version: localBuildUpload ? 13 : 10,
+    version: localBuildUpload ? 15 : 10,
     config: {
       configured: true,
       platformBaseUrl: 'http://localhost:8787',
@@ -41,6 +43,8 @@ function health(localBuildUpload = true) {
       localBuildUpload,
       deviceType: localBuildUpload,
       buildStatusRead: localBuildUpload,
+      projectCommandDiscovery: localBuildUpload,
+      deviceAccountCredentials: localBuildUpload,
     },
   }
 }
@@ -54,6 +58,12 @@ function fixture() {
     password: 'git-secret',
     label: 'Git',
   })
+  const deviceAccount = createAccount(db, vault, {
+    platform: 'device',
+    username: 'admin',
+    password: 'device-secret',
+    label: '测试设备',
+  })
   const repository = createRepository(db, {
     name: 'sme-main',
     url: 'https://git.example.com/sme/sme-main.git',
@@ -62,11 +72,11 @@ function fixture() {
     language: 'Vue 3 + Lua',
     accountId: account.id,
   })
-  return { db, repository }
+  return { db, vault, deviceAccount, repository }
 }
 
 test('本地编译命令携带仓库编译与设备上传配置下发代理', () => {
-  const { db, repository } = fixture()
+  const { db, repository, deviceAccount } = fixture()
   try {
     recordFeishuAgentHeartbeat(db, {
       clientId: CLIENT_ID,
@@ -76,6 +86,7 @@ test('本地编译命令携带仓库编译与设备上传配置下发代理', ()
     })
     updateRepositorySettings(db, repository.id, {
       localBuildCommand: 'npm run build',
+      deviceAccountId: deviceAccount.id,
       deviceType: 'AC',
       deviceUploadMethod: 'https',
       deviceAddress: 'https://192.168.1.10/upload',
@@ -93,6 +104,7 @@ test('本地编译命令携带仓库编译与设备上传配置下发代理', ()
       repoId: repository.id,
       localPath: '/tmp/sme-main',
       buildCommand: 'npm run build',
+      deviceAccountId: deviceAccount.id,
       deviceType: 'AC',
       uploadMethod: 'https',
       deviceAddress: 'https://192.168.1.10/upload',
@@ -104,8 +116,71 @@ test('本地编译命令携带仓库编译与设备上传配置下发代理', ()
   }
 })
 
+test('仓库关联的设备账号禁止直接删除', () => {
+  const { db, repository, deviceAccount } = fixture()
+  try {
+    updateRepositorySettings(db, repository.id, {
+      deviceAccountId: deviceAccount.id,
+    })
+    assert.throws(
+      () => deleteAccount(db, deviceAccount.id),
+      (error: unknown) =>
+        error instanceof AppError && error.statusCode === 409 && /设备账号/.test(error.message),
+    )
+  } finally {
+    db.close()
+  }
+})
+
+test('设备账号密码只在下发给代理时解密且不写入命令表', () => {
+  const { db, vault, repository, deviceAccount } = fixture()
+  try {
+    recordFeishuAgentHeartbeat(db, {
+      clientId: CLIENT_ID,
+      clientName: '编译 Mac',
+      machineName: 'build-mac',
+      health: health(true),
+    })
+    updateRepositorySettings(db, repository.id, {
+      localBuildCommand: 'make',
+      deviceAccountId: deviceAccount.id,
+      deviceType: 'AP',
+      deviceUploadMethod: 'https',
+      deviceAddress: 'https://192.168.1.10:2443',
+      deviceUploadCommand: 'curl -f "$DEVICE_ADDRESS"',
+    })
+    const command = createLocalProjectBuildCommand(db, repository.id, CLIENT_ID)
+    const heartbeat = recordFeishuAgentHeartbeat(
+      db,
+      {
+        clientId: CLIENT_ID,
+        clientName: '编译 Mac',
+        machineName: 'build-mac',
+        health: health(true),
+      },
+      vault,
+    )
+    const claimed = heartbeat.commands.find((entry) => entry.id === command.id)
+    assert.deepEqual(
+      (claimed?.payload as { deviceSpec?: unknown } | undefined)?.deviceSpec,
+      {
+        accountId: deviceAccount.id,
+        username: 'admin',
+        password: 'device-secret',
+      },
+    )
+    const stored = db
+      .prepare('SELECT payload_json FROM feishu_agent_commands WHERE id = ?')
+      .get(command.id) as { payload_json: string }
+    assert.doesNotMatch(stored.payload_json, /device-secret/)
+    assert.match(stored.payload_json, new RegExp(deviceAccount.id))
+  } finally {
+    db.close()
+  }
+})
+
 test('本地编译拒绝缺少配置或旧版执行客户端', () => {
-  const { db, repository } = fixture()
+  const { db, repository, deviceAccount } = fixture()
   try {
     recordFeishuAgentHeartbeat(db, {
       clientId: CLIENT_ID,
@@ -118,16 +193,22 @@ test('本地编译拒绝缺少配置或旧版执行客户端', () => {
       (error: unknown) =>
         error instanceof AppError &&
         error.statusCode === 422 &&
-        /本地编译命令/.test(error.message),
+        /设备地址/.test(error.message),
     )
 
     updateRepositorySettings(db, repository.id, {
-      localBuildCommand: 'make',
       deviceType: 'SWITCH',
       deviceUploadMethod: 'ssh',
       deviceAddress: 'admin@192.168.1.10',
-      deviceUploadCommand: 'scp dist/fw.bin "$DEVICE_ADDRESS:/tmp/"',
     })
+    assert.throws(
+      () => createLocalProjectBuildCommand(db, repository.id, CLIENT_ID),
+      (error: unknown) =>
+        error instanceof AppError &&
+        error.statusCode === 422 &&
+        /设备账号/.test(error.message),
+    )
+    updateRepositorySettings(db, repository.id, { deviceAccountId: deviceAccount.id })
     recordFeishuAgentHeartbeat(db, {
       clientId: CLIENT_ID,
       clientName: '编译 Mac',
@@ -164,7 +245,7 @@ test('本地编译拒绝缺少配置或旧版执行客户端', () => {
 })
 
 test('本地编译失败结果会将代理命令标记为失败并保留日志', () => {
-  const { db, repository } = fixture()
+  const { db, repository, deviceAccount } = fixture()
   try {
     recordFeishuAgentHeartbeat(db, {
       clientId: CLIENT_ID,
@@ -174,6 +255,7 @@ test('本地编译失败结果会将代理命令标记为失败并保留日志',
     })
     updateRepositorySettings(db, repository.id, {
       localBuildCommand: 'make',
+      deviceAccountId: deviceAccount.id,
       deviceType: 'SWITCH',
       deviceUploadMethod: 'ssh',
       deviceAddress: 'admin@192.168.1.10',
@@ -272,6 +354,120 @@ test('HTTPS 设备地址必须是合法 URL，SSH 地址支持 user@host', () =>
     }).deviceType,
     'SWITCH',
   )
+  assert.equal(
+    parseLocalProjectBuildPayload({
+      repoId: 'repo-1',
+      localPath: '/tmp/repo',
+      deviceType: 'AC',
+      uploadMethod: 'https',
+      deviceAddress: '10.52.41.20:4443',
+    }).deviceAddress,
+    '10.52.41.20:4443',
+  )
+})
+
+test('项目命令从 lua/tools/package.json 解析并覆盖上传地址', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'orbit-project-commands-'))
+  try {
+    mkdirSync(join(directory, 'lua', 'tools'), { recursive: true })
+    writeFileSync(
+      join(directory, 'lua', 'tools', 'package.json'),
+      JSON.stringify({
+        scripts: {
+          'tar:ac': 'node scripts/pack.js --product=AC',
+          myac: 'node scripts/update.js --ip 10.52.41.20 --port 4443 --password sme123.. --https --product=AC',
+          myacweb: 'node scripts/update.js --ip 10.52.41.20 --port 4443 --password sme123.. --https --type=WEB --file=../../AC.gz',
+        },
+      }),
+    )
+
+    const plan = resolveLocalProjectBuildCommands({
+      localPath: directory,
+      deviceType: 'AC',
+      uploadMethod: 'https',
+      deviceAddress: '192.168.10.20:8443',
+    })
+
+    assert.equal(plan.source, 'project')
+    assert.deepEqual(plan.scopes, ['lua'])
+    assert.equal(plan.buildCommand, 'cd lua/tools && yarn tar:ac')
+    assert.equal(
+      plan.uploadCommand,
+      'cd lua/tools && node scripts/update.js --https --product=AC',
+    )
+    assert.deepEqual(plan.env, {
+      DEVICE_IP: '192.168.10.20',
+      DEVICE_PORT: '8443',
+      DEVICE_PASSWORD: 'sme123..',
+    })
+
+    const accountPlan = resolveLocalProjectBuildCommands({
+      localPath: directory,
+      deviceType: 'AC',
+      uploadMethod: 'https',
+      deviceAddress: '192.168.10.20:8443',
+      deviceUsername: 'orbit-admin',
+      devicePassword: 'account-secret',
+    })
+    assert.equal(accountPlan.env.DEVICE_USERNAME, 'orbit-admin')
+    assert.equal(accountPlan.env.DEVICE_PASSWORD, 'account-secret')
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('检测到 Web 改动时只执行 web 构建和对应 Web 上传脚本', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'orbit-project-web-commands-'))
+  try {
+    mkdirSync(join(directory, 'web', 'src'), { recursive: true })
+    mkdirSync(join(directory, 'lua', 'tools'), { recursive: true })
+    writeFileSync(
+      join(directory, 'web', 'package.json'),
+      JSON.stringify({ scripts: { build: 'vite build' } }),
+    )
+    writeFileSync(
+      join(directory, 'lua', 'tools', 'package.json'),
+      JSON.stringify({
+        scripts: {
+          myacweb: 'node scripts/update.js --ip 10.52.41.20 --port 4443 --password sme123.. --https --type=WEB --file=../../AC.gz',
+        },
+      }),
+    )
+    writeFileSync(join(directory, 'web', 'src', 'main.ts'), 'export const value = 1\n')
+    assert.equal(spawnSync('git', ['-C', directory, 'init', '-q']).status, 0)
+    assert.equal(spawnSync('git', ['-C', directory, 'add', '.']).status, 0)
+    assert.equal(
+      spawnSync('git', [
+        '-C',
+        directory,
+        '-c',
+        'user.name=Orbit Test',
+        '-c',
+        'user.email=orbit@example.com',
+        'commit',
+        '-qm',
+        'fixture',
+      ]).status,
+      0,
+    )
+    writeFileSync(join(directory, 'web', 'src', 'main.ts'), 'export const value = 2\n')
+
+    const plan = resolveLocalProjectBuildCommands({
+      localPath: directory,
+      deviceType: 'AC',
+      uploadMethod: 'https',
+      deviceAddress: 'https://192.168.10.20:8443/upload',
+    })
+
+    assert.deepEqual(plan.scopes, ['web'])
+    assert.equal(plan.buildCommand, 'cd web && yarn build')
+    assert.equal(
+      plan.uploadCommand,
+      'cd lua/tools && node scripts/update.js --https --type=WEB --file=../../AC.gz',
+    )
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
 })
 
 test('版本 28 数据库升级后保留仓库并补上本地编译与上传字段', () => {
@@ -308,6 +504,7 @@ test('版本 28 数据库升级后保留仓库并补上本地编译与上传字�
     assert.match(commandSql, /local_build_upload/)
     const columns = upgraded.pragma('table_info(repositories)') as { name: string }[]
     assert.ok(columns.some((column) => column.name === 'local_build_command'))
+    assert.ok(columns.some((column) => column.name === 'device_account_id'))
     assert.ok(columns.some((column) => column.name === 'device_type'))
     assert.ok(columns.some((column) => column.name === 'device_upload_method'))
     assert.ok(columns.some((column) => column.name === 'device_address'))

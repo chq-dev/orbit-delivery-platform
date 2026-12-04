@@ -13,7 +13,7 @@ import type {
 import {
   booleanValue,
   httpUrl,
-  httpsUrl,
+  httpsDeviceTarget,
   oneOf,
   optionalText,
   requiredText,
@@ -28,6 +28,7 @@ interface RepositoryRow {
   build_enabled: number
   build_account_id: string
   local_build_command: string
+  device_account_id: string
   device_type: DeviceType
   device_upload_method: DeviceUploadMethod
   device_address: string
@@ -47,6 +48,7 @@ export interface RepositoryInput {
   buildEnabled?: unknown
   buildAccountId?: unknown
   localBuildCommand?: unknown
+  deviceAccountId?: unknown
   deviceType?: unknown
   deviceUploadMethod?: unknown
   deviceAddress?: unknown
@@ -61,6 +63,7 @@ export interface RepositoryUpdateInput {
   buildEnabled?: unknown
   buildAccountId?: unknown
   localBuildCommand?: unknown
+  deviceAccountId?: unknown
   deviceType?: unknown
   deviceUploadMethod?: unknown
   deviceAddress?: unknown
@@ -77,6 +80,7 @@ function rowToRepository(row: RepositoryRow): Repository {
     buildEnabled: row.build_enabled === 1,
     buildAccountId: row.build_account_id,
     localBuildCommand: row.local_build_command,
+    deviceAccountId: row.device_account_id,
     deviceType: row.device_type,
     deviceUploadMethod: row.device_upload_method,
     deviceAddress: row.device_address,
@@ -91,7 +95,7 @@ function rowToRepository(row: RepositoryRow): Repository {
 
 export function listRepositories(db: AppDatabase, ownerUserId?: string): Repository[] {
   const select = `SELECT id, name, url, branch, local_path, build_enabled, build_account_id,
-                         local_build_command, device_type, device_upload_method, device_address, device_upload_command,
+                         local_build_command, device_account_id, device_type, device_upload_method, device_address, device_upload_command,
                          language, account_id, last_sync, status, latest_version
                   FROM repositories`
   const rows = (ownerUserId === undefined
@@ -108,7 +112,7 @@ export function getRepository(
   ownerUserId?: string,
 ): Repository {
   const select = `SELECT id, name, url, branch, local_path, build_enabled, build_account_id,
-                         local_build_command, device_type, device_upload_method, device_address, device_upload_command,
+                         local_build_command, device_account_id, device_type, device_upload_method, device_address, device_upload_command,
                          language, account_id, last_sync, status, latest_version
                   FROM repositories WHERE id = ?`
   const row = (ownerUserId === undefined
@@ -137,6 +141,12 @@ export function createRepository(
     ownerUserId,
   )
   const localBuildCommand = normalizeCommand(input.localBuildCommand, '本地编译命令')
+  const deviceAccountId = normalizeDeviceAccountId(
+    db,
+    input.deviceAccountId,
+    '',
+    ownerUserId,
+  )
   const deviceType = normalizeDeviceType(input.deviceType, 'AC')
   const deviceUploadMethod = normalizeDeviceUploadMethod(input.deviceUploadMethod, 'https')
   const deviceAddress = normalizeDeviceAddress(input.deviceAddress, deviceUploadMethod)
@@ -167,9 +177,9 @@ export function createRepository(
   db.prepare(
     `INSERT INTO repositories
       (id, owner_user_id, name, url, branch, local_path, build_enabled, build_account_id,
-       local_build_command, device_type, device_upload_method, device_address, device_upload_command,
+       local_build_command, device_account_id, device_type, device_upload_method, device_address, device_upload_command,
        language, account_id, last_sync, status, latest_version, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'healthy', '待构建', ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'healthy', '待构建', ?, ?)`,
   ).run(
     id,
     repositoryOwner,
@@ -180,6 +190,7 @@ export function createRepository(
     buildEnabled ? 1 : 0,
     buildAccountId,
     localBuildCommand,
+    deviceAccountId,
     deviceType,
     deviceUploadMethod,
     deviceAddress,
@@ -204,14 +215,14 @@ export function updateRepositorySettings(
     ? db
         .prepare(
           `SELECT id, branch, local_path, build_enabled, build_account_id,
-                  local_build_command, device_type, device_upload_method, device_address, device_upload_command
+                  local_build_command, device_account_id, device_type, device_upload_method, device_address, device_upload_command
            FROM repositories WHERE id = ?`,
         )
         .get(id)
     : db
         .prepare(
           `SELECT id, branch, local_path, build_enabled, build_account_id,
-                  local_build_command, device_type, device_upload_method, device_address, device_upload_command
+                  local_build_command, device_account_id, device_type, device_upload_method, device_address, device_upload_command
            FROM repositories WHERE id = ? AND owner_user_id = ?`,
         )
         .get(id, ownerUserId)) as
@@ -222,6 +233,7 @@ export function updateRepositorySettings(
         build_enabled: number
         build_account_id: string
         local_build_command: string
+        device_account_id: string
         device_type: DeviceType
         device_upload_method: DeviceUploadMethod
         device_address: string
@@ -248,6 +260,9 @@ export function updateRepositorySettings(
   const localBuildCommand = input.localBuildCommand === undefined
     ? repository.local_build_command
     : normalizeCommand(input.localBuildCommand, '本地编译命令')
+  const deviceAccountId = input.deviceAccountId === undefined
+    ? repository.device_account_id
+    : normalizeDeviceAccountId(db, input.deviceAccountId, repository.device_account_id, ownerUserId)
   const deviceType = input.deviceType === undefined
     ? repository.device_type
     : normalizeDeviceType(input.deviceType, repository.device_type)
@@ -265,7 +280,7 @@ export function updateRepositorySettings(
     db.prepare(
       `UPDATE repositories
        SET branch = ?, local_path = ?, build_enabled = ?, build_account_id = ?,
-           local_build_command = ?, device_type = ?, device_upload_method = ?, device_address = ?,
+           local_build_command = ?, device_account_id = ?, device_type = ?, device_upload_method = ?, device_address = ?,
            device_upload_command = ?, updated_at = ?
        WHERE id = ?`,
     ).run(
@@ -274,6 +289,7 @@ export function updateRepositorySettings(
       buildEnabled ? 1 : 0,
       buildAccountId,
       localBuildCommand,
+      deviceAccountId,
       deviceType,
       deviceUploadMethod,
       deviceAddress,
@@ -311,7 +327,7 @@ function normalizeDeviceAddress(
   if (value === undefined || value === null || value === '') return ''
   const address = requiredText(value, '设备地址', { max: 2_000 })
   if (/\s/.test(address)) throw unprocessable('设备地址不能包含空白字符')
-  if (method === 'https') return httpsUrl(address, '设备地址')
+  if (method === 'https') return httpsDeviceTarget(address, '设备地址')
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(address)) {
     throw unprocessable('SSH 设备地址不能使用 http/https 等协议前缀')
   }
@@ -323,6 +339,29 @@ function normalizeClientPath(value: unknown): string {
   const localPath = requiredText(value, '客户端代码路径', { max: 1_000 })
   if (!isAbsolute(localPath)) throw unprocessable('客户端代码路径必须是绝对路径')
   return localPath
+}
+
+function normalizeDeviceAccountId(
+  db: AppDatabase,
+  value: unknown,
+  fallback: string,
+  ownerUserId?: string,
+): string {
+  if (value === undefined) return fallback
+  if (value === null || value === '') return ''
+  const id = requiredText(value, '设备账号', { max: 200 })
+  const account = db
+    .prepare(
+      ownerUserId === undefined
+        ? 'SELECT platform FROM accounts WHERE id = ?'
+        : 'SELECT platform FROM accounts WHERE id = ? AND owner_user_id = ?',
+    )
+    .get(...(ownerUserId === undefined ? [id] : [id, ownerUserId])) as
+    | { platform: string }
+    | undefined
+  if (!account) throw notFound('设备账号')
+  if (account.platform !== 'device') throw conflict('仓库只能关联设备平台账号')
+  return id
 }
 
 function normalizeBuildAccountId(

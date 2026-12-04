@@ -37,6 +37,7 @@ export interface Repository {
   buildEnabled: boolean
   buildAccountId: string
   localBuildCommand: string
+  deviceAccountId: string
   deviceType: DeviceType
   deviceUploadMethod: DeviceUploadMethod
   deviceAddress: string

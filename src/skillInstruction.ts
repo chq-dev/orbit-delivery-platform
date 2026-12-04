@@ -31,6 +31,12 @@ export function buildLocalSkillInstruction(
   const screenshotPaths = (deliveryContext.screenshotPaths ?? []).filter(Boolean)
   const screenshotLabel = workItemType === 'defect' ? 'Defect screenshot files' : 'Design screenshot files'
   const localCheckout = repository?.localPath?.replace(/[\\/]+$/, '') || '/Users/chenhuaqu/sme/sme-main'
+  const deviceType = repository?.deviceType ?? 'AC'
+  const deviceUploadMethod = repository?.deviceUploadMethod ?? 'https'
+  const deviceAddress = repository?.deviceAddress?.trim() || ''
+  const deviceAccountId = repository?.deviceAccountId?.trim() || ''
+  const configuredBuildCommand = repository?.localBuildCommand?.trim() || ''
+  const configuredUploadCommand = repository?.deviceUploadCommand?.trim() || ''
   const phaseMarkerPath = `${localCheckout}/delivery-artifacts/${item.id}/.phase-current`
   const modeSwitchLddPath = `${localCheckout}/${smeModeSwitchDesignReference.relativePath}`
   const projectSkillPaths = smeCommitSkill.projectPaths
@@ -43,6 +49,7 @@ export function buildLocalSkillInstruction(
     `Repository: ${repository?.url ?? 'http://cloudgit.rj.link/sme/sme-main.git'}`,
     `Local checkout: ${repository?.localPath || 'configure in repository settings'}`,
     `Branch: ${item.branch}`,
+    `Local device target: ${deviceType} via ${deviceUploadMethod.toUpperCase()}${deviceAddress ? ` at ${deviceAddress}` : ''}${deviceAccountId ? ` using device account ${deviceAccountId}` : ''}.`,
     `Work item: ${item.title}`,
     `Type: ${workItemType}`,
     externalReference,
@@ -69,6 +76,11 @@ export function buildLocalSkillInstruction(
       : '',
     'Domain: wireless router, AC/AP and switch device management (WLAN, VLAN/SVI, DHCP, PoE, firmware upgrade).',
     `SME skill manual: ${organizationSkillManual.name} (${organizationSkillManual.url}); baseline ${organizationSkillManual.baseline}.`,
+    configuredBuildCommand || configuredUploadCommand
+      ? `Configured local command override: build="${configuredBuildCommand || 'auto'}"; upload="${configuredUploadCommand || 'auto'}". Empty values mean resolve the command from the project package.json.`
+      : 'No local command override is configured. For build/upload, resolve and execute the project-native commands instead of asking the operator for separate build and upload commands.',
+    'SME project command discovery: read web/package.json for build/build:web and lua/tools/package.json for tar:ac|tar:ap|tar:switch (Lua) and myac|myap|mysw (Lua upload) or myacweb|myapweb|myswweb (Web upload). The configured remote device address and selected device account are the Orbit-level device inputs; project scripts supply port and artifact paths while the account supplies the username and password. If a project script hardcodes a different address, override it with the configured address through supported environment variables or a local untracked config, never by committing the device address into package.json.',
+    'Run project-native build commands before upload commands. Capture the exact command, exit code and relevant output in build-report.md or build.log; capture the upload result in upgrade-report.md or upgrade.log. Never claim a build or upload succeeded without a successful process exit and real evidence.',
     `Authoritative SME stage chain: ${smeDeliveryStageChain.map((entry) => `${entry.stage}=${entry.entry}`).join(' → ')}.`,
     `Stage handoffs: ${smeDeliveryStageChain.map((entry) => `${entry.stage}=${entry.artifact}`).join('; ')}.`,
     workItemType === 'defect'

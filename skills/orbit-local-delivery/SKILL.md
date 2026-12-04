@@ -1,6 +1,6 @@
 ---
 name: orbit-local-delivery
-description: Run Orbit delivery work on the client machine against the configured local checkout. Use when the platform runs on a remote server and cannot access a developer's /Users or local workspace path, or when the user asks to execute the client path locally through a script or Codex skill.
+description: Run Orbit delivery work on the client machine against the configured local checkout, including project-native build and device upload. Use when the platform runs on a remote server and cannot access a developer's /Users or local workspace path, or when the user asks to execute the client path locally through a script or Codex skill.
 ---
 
 # Orbit Local Delivery
@@ -70,13 +70,39 @@ client checkout. Add `--push` only when the user has authorized an external bran
 write; non-interactive use also requires `--yes`. `--close` records a completed
 local defect as closed and reuses the platform's Feishu close outbox.
 
+## Project-native build and upload
+
+When local build or upload is requested, resolve the command from the checkout
+before asking the operator for command text. Use the repository's remote device
+address and its selected device account; accept either `host:port` or a full HTTPS
+URL for the address. The device username and password come from the encrypted
+account-center record and are injected into the authorized local agent at claim
+time. Port and artifact naming normally come from the project's own scripts.
+
+For the SME checkout, inspect the actual manifests rather than assuming names:
+
+- `web/package.json`: use the project build script (`build`, or the device-specific
+  `build:web` variant when it is the applicable command).
+- `lua/tools/package.json`: use `tar:ac`, `tar:ap` or `tar:switch` for Lua packaging.
+  Use `myac`, `myap` or `mysw` for Lua upload, and `myacweb`, `myapweb` or
+  `myswweb` for Web upload.
+- `lua/tools/scripts/update.js` also supports `DEVICE_IP`, `DEVICE_PORT`,
+  `DEVICE_PASSWORD` and `DEVICE_AUTH`; prefer those environment variables when the
+  configured address differs from a script default.
+
+Run build first, then upload. Capture the real command, exit code and useful output.
+Record a successful build/upload only from successful process exits; never fabricate
+`build-report.md`, `build.log`, `upgrade-report.md` or `upgrade.log`. If the project
+has no matching script or required credential, stop and report the exact missing
+input instead of inventing a shell command or uploading to a hard-coded address.
+
 ## Required behavior
 
 - Use `$rjcloud-local-delivery` for RJ Cloud domain and local safety. Follow the
   official SME stage chain from the 天枢 Forge manual
   (https://ruijie.feishu.cn/wiki/Z6yYwTkJfiteT0k5vKHcbtPFnad, baseline 2026-10-29):
   `clarify-requirements → tech-design + case-design → implementation + Web/Lua
-  specialties → integration-test → e2e-test → aicr-workflow → aicr-commit/aicr-pr`.
+specialties → integration-test → e2e-test → aicr-workflow → aicr-commit/aicr-pr`.
   `$sdd` is only an optional local orchestrator when installed; the stage chain above
   is authoritative.
 - Select SME Web specialties from `developer`, `frontend-*`, module federation,

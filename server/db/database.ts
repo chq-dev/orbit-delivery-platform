@@ -45,6 +45,7 @@ export function createDatabase(options: DatabaseOptions): AppDatabase {
         )
         ensureColumn(db, 'repositories', 'build_account_id', "TEXT NOT NULL DEFAULT ''")
         ensureColumn(db, 'repositories', 'local_build_command', "TEXT NOT NULL DEFAULT ''")
+        ensureColumn(db, 'repositories', 'device_account_id', "TEXT NOT NULL DEFAULT ''")
         ensureColumn(
           db,
           'repositories',

@@ -793,6 +793,8 @@ async function currentHealth(): Promise<{
     localBuildUpload: true
     deviceType: true
     buildStatusRead: true
+    projectCommandDiscovery: true
+    deviceAccountCredentials: true
   }
   feishuMcp: FeishuMcpPublicStatus
   meegleMcp: MeegleMcpPublicStatus
@@ -810,7 +812,7 @@ async function currentHealth(): Promise<{
   const codexBinary = resolveCodexBinary()
   return {
     ok: true,
-    version: 13,
+    version: 15,
     config: {
       ...publicFeishuAgentConfig(config),
       ...(pendingPairing
@@ -838,6 +840,8 @@ async function currentHealth(): Promise<{
       localBuildUpload: true,
       deviceType: true,
       buildStatusRead: true,
+      projectCommandDiscovery: true,
+      deviceAccountCredentials: true,
     },
     feishuMcp,
     meegleMcp: meegleMcp.status,

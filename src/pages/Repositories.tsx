@@ -69,6 +69,7 @@ export function Repositories({
   const [buildEnabledDraft, setBuildEnabledDraft] = useState(true)
   const [buildAccountDraft, setBuildAccountDraft] = useState('')
   const [localBuildCommandDraft, setLocalBuildCommandDraft] = useState('')
+  const [deviceAccountDraft, setDeviceAccountDraft] = useState('')
   const [deviceTypeDraft, setDeviceTypeDraft] = useState<DeviceType>('AC')
   const [deviceUploadMethodDraft, setDeviceUploadMethodDraft] =
     useState<DeviceUploadMethod>('https')
@@ -119,6 +120,7 @@ export function Repositories({
   const buildAccounts = accounts.filter(
     (account) => account.platform === 'build' && Boolean(account.serviceUrl),
   )
+  const deviceAccounts = accounts.filter((account) => account.platform === 'device')
   const filtered = useMemo(
     () =>
       repositories.filter((repo) => {
@@ -144,13 +146,11 @@ export function Repositories({
       buildAccounts.find((entry) => entry.id === repo.buildAccountId) ??
       buildAccounts[0] ??
       null
-    const localConfigured = Boolean(
-      repo.localBuildCommand && repo.deviceAddress && repo.deviceUploadCommand,
-    )
+    const localConfigured = Boolean(repo.deviceAddress && repo.deviceAccountId)
     if (!account && !localConfigured) {
       notify(
         '未配置编译方式',
-        '请先绑定 Jenkins 编译账号，或在仓库配置中填写本地编译与设备上传指令。',
+        '请先绑定 Jenkins 编译账号，或在仓库配置中填写远端设备地址并选择设备账号。',
         'warning',
       )
       return
@@ -205,6 +205,7 @@ export function Repositories({
     setBuildEnabledDraft(repo.buildEnabled)
     setBuildAccountDraft(repo.buildAccountId)
     setLocalBuildCommandDraft(repo.localBuildCommand)
+    setDeviceAccountDraft(repo.deviceAccountId)
     setDeviceTypeDraft(repo.deviceType)
     setDeviceUploadMethodDraft(repo.deviceUploadMethod)
     setDeviceAddressDraft(repo.deviceAddress)
@@ -221,6 +222,7 @@ export function Repositories({
         buildEnabled: buildEnabledDraft,
         buildAccountId: buildAccountDraft,
         localBuildCommand: localBuildCommandDraft,
+        deviceAccountId: deviceAccountDraft,
         deviceType: deviceTypeDraft,
         deviceUploadMethod: deviceUploadMethodDraft,
         deviceAddress: deviceAddressDraft,
@@ -333,7 +335,7 @@ export function Repositories({
             buildAccounts.find((entry) => entry.id === repo.buildAccountId) ?? buildAccounts[0]
           const projectBuildAvailable = Boolean(
             projectBuildAccount ||
-              (repo.localBuildCommand && repo.deviceAddress && repo.deviceUploadCommand),
+              Boolean(repo.deviceAddress && repo.deviceAccountId),
           )
           const repoRuns = pipelines.filter((run) => run.repoId === repo.id)
           const latestRun = repoRuns[0]
@@ -474,7 +476,7 @@ export function Repositories({
                     title={
                       projectBuildAvailable
                         ? '选择 Jenkins 远程编译或本地编译并上传设备'
-                        : '请先配置 Jenkins 编译账号或本地编译与设备上传指令'
+                        : '请先配置 Jenkins 编译账号或远端设备地址及设备账号'
                     }
                   >
                     <Hammer size={15} /> 启动编译
@@ -747,11 +749,11 @@ export function Repositories({
               <Hammer size={16} />
               <strong>本地编译与设备上传</strong>
             </span>
-            <small>由在线执行客户端在仓库目录中依次执行两条 Shell 指令</small>
+            <small>由在线执行客户端直接运行项目 package.json 中的编译与上传脚本；命令可留空自动匹配</small>
           </div>
           <Field
-            label="本地编译命令"
-            hint="从客户端代码路径执行，例如 npm run build、make 或 ./build.sh"
+            label="本地编译命令（可选）"
+            hint="留空时自动读取 web/package.json 的 build 或 lua/tools/package.json 的 tar:ac / tar:ap / tar:switch"
           >
             <textarea
               rows={3}
@@ -786,7 +788,7 @@ export function Repositories({
               label="设备地址"
               hint={
                 deviceUploadMethodDraft === 'https'
-                  ? 'HTTPS 上传地址'
+                  ? '设备地址，例如 10.52.41.20:4443 或 https://host/path'
                   : 'SSH 目标，例如 admin@host:22'
               }
             >
@@ -795,15 +797,35 @@ export function Repositories({
                 onChange={(event) => setDeviceAddressDraft(event.target.value)}
                 placeholder={
                   deviceUploadMethodDraft === 'https'
-                    ? 'https://192.168.1.1/upload'
+                    ? '10.52.41.20:4443'
                     : 'admin@192.168.1.1'
                 }
               />
             </Field>
           </div>
           <Field
-            label="设备上传指令"
-            hint="在仓库目录执行；可使用 $DEVICE_TYPE、$DEVICE_ADDRESS 和 $DEVICE_UPLOAD_METHOD。HTTPS 示例：curl -f -F file=@dist/firmware.bin $DEVICE_ADDRESS；SSH 示例：scp dist/firmware.bin $DEVICE_ADDRESS:/tmp/"
+            label="设备账号"
+            hint={
+              deviceAccounts.length > 0
+                ? '账号和密码在账号中心加密保存；编译时仅下发给已授权的本机代理'
+                : '请先在账号中心新增平台为“设备”的账号'
+            }
+          >
+            <select
+              value={deviceAccountDraft}
+              onChange={(event) => setDeviceAccountDraft(event.target.value)}
+            >
+              <option value="">请选择设备账号</option>
+              {deviceAccounts.map((deviceAccount) => (
+                <option key={deviceAccount.id} value={deviceAccount.id}>
+                  {deviceAccount.label} · {deviceAccount.username} · {deviceAccount.secretHint}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
+            label="设备上传指令（可选）"
+            hint="留空时自动执行 lua/tools/package.json 的 myac / myap / mysw 或 myacweb / myapweb / myswweb，并将设备地址覆盖为上方配置值"
           >
             <textarea
               rows={3}

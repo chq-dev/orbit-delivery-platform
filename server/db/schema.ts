@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 31
+export const SCHEMA_VERSION = 32
 
 export const schemaSql = `
 CREATE TABLE IF NOT EXISTS sequences (
@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS repositories (
   build_enabled INTEGER NOT NULL DEFAULT 1 CHECK (build_enabled IN (0, 1)),
   build_account_id TEXT NOT NULL DEFAULT '',
   local_build_command TEXT NOT NULL DEFAULT '',
+  device_account_id TEXT NOT NULL DEFAULT '',
   device_type TEXT NOT NULL DEFAULT 'AC' CHECK (device_type IN ('AC', 'AP', 'SWITCH')),
   device_upload_method TEXT NOT NULL DEFAULT 'https' CHECK (device_upload_method IN ('https', 'ssh')),
   device_address TEXT NOT NULL DEFAULT '',
