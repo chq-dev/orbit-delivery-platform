@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   localAgentClientIdFromHealth,
   localAgentIsRegistered,
+  localAgentProbeFromIdentity,
 } from '../../src/localAgentDiscovery'
 import type { FeishuAgentClientStatus } from '../../src/types'
 
@@ -33,4 +34,30 @@ test('只有已注册到平台的本机客户端才能被自动选中', () => {
   assert.equal(localAgentIsRegistered('client-local', clients), true)
   assert.equal(localAgentIsRegistered('client-missing', clients), false)
   assert.equal(localAgentIsRegistered(undefined, clients), false)
+})
+
+test('本机代理探测保留平台心跳失败诊断', () => {
+  assert.deepEqual(
+    localAgentProbeFromIdentity({
+      ok: true,
+      clientId: '069f91bb-client',
+      lastHeartbeatAt: '2026-12-05T17:13:21.182Z',
+      lastHeartbeatError: 'fetch failed（TLS 证书已过期（CERT_HAS_EXPIRED）；8.145.45.84；端口 443）',
+    }),
+    {
+      clientId: '069f91bb-client',
+      reachable: true,
+      lastHeartbeatAt: '2026-12-05T17:13:21.182Z',
+      lastHeartbeatError: 'fetch failed（TLS 证书已过期（CERT_HAS_EXPIRED）；8.145.45.84；端口 443）',
+    },
+  )
+  assert.deepEqual(
+    localAgentProbeFromIdentity({ config: { clientId: 'client-local' } }),
+    {
+      clientId: 'client-local',
+      reachable: true,
+      lastHeartbeatAt: undefined,
+      lastHeartbeatError: undefined,
+    },
+  )
 })

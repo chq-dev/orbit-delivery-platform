@@ -192,6 +192,17 @@ FEISHU_AGENT_CLIENT_NAME=交付 Mac
 `localStorage` 或源码。浏览器只记住当前执行客户端 ID。页面提供“轮换密钥”操作，旧凭据在轮换后
 立即失效；非本机 HTTP 配对地址会被拒绝，生产环境应启用登录认证与 HTTPS。
 
+如果平台使用自签名证书或需要固定内部直连入口，可让代理只信任指定证书，而不是关闭 TLS 校验：
+
+```bash
+FEISHU_AGENT_TLS_CA_PATH=/absolute/path/platform.crt \
+FEISHU_AGENT_TLS_SERVER_NAME=localhost \
+FEISHU_AGENT_HEARTBEAT_INTERVAL_MS=10000
+```
+
+`FEISHU_AGENT_TLS_SERVER_NAME` 用于证书主机名与连接地址不一致的固定入口；证书到期或链变化后应更新
+CA 文件，不能把该配置当作绕过过期证书的永久方案。
+
 如果不同客户端上同一仓库的绝对路径不同，不要让平台路径代表所有机器。可在对应客户端的代理
 配置 `~/.config/orbit/feishu-sync.json` 中增加 `repoPaths`：
 

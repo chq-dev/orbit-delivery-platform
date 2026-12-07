@@ -26,6 +26,7 @@ import {
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { homedir, hostname, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { Agent, setGlobalDispatcher } from 'undici'
 import {
   parseFeishuAgentConfig,
   parseFeishuAgentRepoPaths,
@@ -56,6 +57,7 @@ import {
   buildFailedDeliveryPipelinePayload,
   buildLocalDeliveryCommand,
   createLocalDeliveryAgentSteps,
+  describeFetchError,
   fetchJsonWithRetry,
   deliveryTimeoutFailureMessage,
   LOCAL_DELIVERY_CONTRACT_VERSION,
@@ -249,6 +251,20 @@ const pairingPlatformBaseUrl = (
 ).replace(/\/$/, '')
 const pairingProjectKey = process.env.FEISHU_PROJECT_KEY?.trim() || 'rjcloud'
 const pairingStatePath = `${configPath}.pairing`
+const platformTlsCaPath = process.env.FEISHU_AGENT_TLS_CA_PATH?.trim()
+const platformTlsServerName = process.env.FEISHU_AGENT_TLS_SERVER_NAME?.trim()
+const platformTlsCa = platformTlsCaPath ? readFileSync(resolve(platformTlsCaPath)) : undefined
+
+if (platformTlsCa || platformTlsServerName) {
+  setGlobalDispatcher(
+    new Agent({
+      connect: {
+        ...(platformTlsCa ? { ca: platformTlsCa } : {}),
+        ...(platformTlsServerName ? { servername: platformTlsServerName } : {}),
+      },
+    }),
+  )
+}
 const allowedOrigins = new Set(
   (
     process.env.FEISHU_AGENT_ALLOWED_ORIGINS ||
@@ -284,6 +300,7 @@ let pairingPollQueued = false
 let meegleSetupInFlight = false
 let lastPairingError = ''
 let loginPollInFlight = false
+let lastHeartbeatAt = ''
 let lastHeartbeatError = ''
 let lastDeliveryProgressError = ''
 let deliveryProgressInFlight = false
@@ -776,6 +793,8 @@ async function currentHealth(): Promise<{
   running: boolean
   lastRun: LastRun | null
   pendingLogin: LoginChallenge | null
+  lastHeartbeatAt?: string
+  lastHeartbeatError?: string
   delivery: LocalDeliveryJob | null
   deliveryTimeoutMs: number
   deliveryScreenshots: {
@@ -812,7 +831,7 @@ async function currentHealth(): Promise<{
   const codexBinary = resolveCodexBinary()
   return {
     ok: true,
-    version: 15,
+    version: 16,
     config: {
       ...publicFeishuAgentConfig(config),
       ...(pendingPairing
@@ -823,6 +842,8 @@ async function currentHealth(): Promise<{
     running,
     lastRun,
     pendingLogin,
+    lastHeartbeatAt: lastHeartbeatAt || undefined,
+    lastHeartbeatError: lastHeartbeatError || undefined,
     delivery: deliveryJob ? deliveryJobSummary(deliveryJob) : null,
     deliveryTimeoutMs,
     deliveryScreenshots: {
@@ -2018,6 +2039,7 @@ async function sendHeartbeat(): Promise<void> {
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}：${await responseMessage(response)}`)
     }
+    lastHeartbeatAt = new Date().toISOString()
     if (lastHeartbeatError) {
       console.log('平台代理心跳已恢复')
       lastHeartbeatError = ''
@@ -2054,7 +2076,7 @@ async function sendHeartbeat(): Promise<void> {
       void executeCommand({ id, type, payload: command.payload })
     }
   } catch (error) {
-    const message = errorMessage(error)
+    const message = describeFetchError(error)
     if (message !== lastHeartbeatError) {
       console.error(`平台代理心跳失败：${message}`)
       lastHeartbeatError = message
@@ -2333,6 +2355,8 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
       configured: Boolean(config),
       clientId: config?.clientId ?? pendingPairing?.clientId,
       clientName: config?.clientName ?? pendingPairing?.clientName,
+      lastHeartbeatAt: lastHeartbeatAt || undefined,
+      lastHeartbeatError: lastHeartbeatError || undefined,
     })
     return
   }

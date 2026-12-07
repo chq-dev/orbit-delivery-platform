@@ -5,8 +5,16 @@ const LOCAL_AGENT_SETUP_URL = 'http://127.0.0.1:18787/setup/meegle'
 const DISCOVERY_CACHE_MS = 15_000
 const LOCAL_CLIENT_ID_KEY = 'orbit-feishu-local-agent-client-id'
 
+export interface LocalFeishuAgentProbe {
+  clientId: string
+  reachable: true
+  lastHeartbeatAt?: string
+  lastHeartbeatError?: string
+}
+
 let cachedClientId: { clientId: string; at: number } | null = null
-let discovery: Promise<string | undefined> | null = null
+let cachedProbe: { probe: LocalFeishuAgentProbe; at: number } | null = null
+let discovery: Promise<LocalFeishuAgentProbe | undefined> | null = null
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -21,6 +29,23 @@ export function localAgentClientIdFromHealth(value: unknown): string | undefined
       ? config.clientId.trim()
       : ''
   return /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(clientId) ? clientId : undefined
+}
+
+export function localAgentProbeFromIdentity(value: unknown): LocalFeishuAgentProbe | undefined {
+  const clientId = localAgentClientIdFromHealth(value)
+  if (!clientId || !isRecord(value)) return undefined
+  const lastHeartbeatAt = typeof value.lastHeartbeatAt === 'string'
+    ? value.lastHeartbeatAt.trim() || undefined
+    : undefined
+  const lastHeartbeatError = typeof value.lastHeartbeatError === 'string'
+    ? value.lastHeartbeatError.trim() || undefined
+    : undefined
+  return {
+    clientId,
+    reachable: true,
+    lastHeartbeatAt,
+    lastHeartbeatError,
+  }
 }
 
 export async function setupLocalMeegleCli(): Promise<{
@@ -52,8 +77,41 @@ export async function setupLocalMeegleCli(): Promise<{
  * loopback agent, never another host, so a task is not quietly sent to a
  * different checkout that happens to be online.
  */
+export async function probeLocalFeishuAgent(forceProbe = false): Promise<LocalFeishuAgentProbe | undefined> {
+  if (forceProbe) {
+    cachedClientId = null
+    cachedProbe = null
+  }
+  if (!forceProbe && cachedProbe && Date.now() - cachedProbe.at < DISCOVERY_CACHE_MS) {
+    return cachedProbe.probe
+  }
+  if (discovery && !forceProbe) return discovery
+  const probing = Promise.resolve().then(async () => {
+    try {
+      const response = await fetch(LOCAL_AGENT_IDENTITY_URL, {
+        cache: 'no-store',
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(1_500),
+      })
+      if (!response.ok) return undefined
+      const probe = localAgentProbeFromIdentity(await response.json())
+      if (!probe) return undefined
+      cachedClientId = { clientId: probe.clientId, at: Date.now() }
+      cachedProbe = { probe, at: Date.now() }
+      return probe
+    } catch {
+      return undefined
+    }
+  })
+  let shared: Promise<LocalFeishuAgentProbe | undefined>
+  shared = probing.finally(() => {
+    if (discovery === shared) discovery = null
+  })
+  discovery = shared
+  return shared
+}
+
 export async function discoverLocalFeishuAgentClientId(forceProbe = false): Promise<string | undefined> {
-  if (forceProbe) cachedClientId = null
   if (!forceProbe) {
     try {
       const remembered = localStorage.getItem(LOCAL_CLIENT_ID_KEY)?.trim()
@@ -65,32 +123,10 @@ export async function discoverLocalFeishuAgentClientId(forceProbe = false): Prom
       // Continue with the loopback probe when local storage is unavailable.
     }
   }
-  if (cachedClientId && Date.now() - cachedClientId.at < DISCOVERY_CACHE_MS) {
+  if (!forceProbe && cachedClientId && Date.now() - cachedClientId.at < DISCOVERY_CACHE_MS) {
     return cachedClientId.clientId
   }
-  if (discovery && !forceProbe) return discovery
-  const probing = Promise.resolve().then(async () => {
-    try {
-      const response = await fetch(LOCAL_AGENT_IDENTITY_URL, {
-        cache: 'no-store',
-        headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(1_500),
-      })
-      if (!response.ok) return undefined
-      const clientId = localAgentClientIdFromHealth(await response.json())
-      if (!clientId) return undefined
-      cachedClientId = { clientId, at: Date.now() }
-      return clientId
-    } catch {
-      return undefined
-    }
-  })
-  let shared: Promise<string | undefined>
-  shared = probing.finally(() => {
-    if (discovery === shared) discovery = null
-  })
-  discovery = shared
-  return shared
+  return (await probeLocalFeishuAgent(forceProbe))?.clientId
 }
 
 export function rememberLocalFeishuAgentClientId(clientId: string): void {
@@ -105,6 +141,7 @@ export function rememberLocalFeishuAgentClientId(clientId: string): void {
 
 export function clearLocalFeishuAgentDiscoveryCache(): void {
   cachedClientId = null
+  cachedProbe = null
 }
 
 export function localAgentIsRegistered(

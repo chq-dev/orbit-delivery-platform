@@ -75,6 +75,7 @@ export function FeishuLiveSyncCard() {
     feishuAgentClients,
     selectedFeishuAgentClientId,
     localFeishuAgentClientId,
+    localFeishuAgentProbe,
     feishuAgentLogin,
     feishuSyncToken,
     refreshFeishuAgent,
@@ -113,6 +114,9 @@ export function FeishuLiveSyncCard() {
   const localClientSelected = Boolean(
     localFeishuAgentClientId && selectedFeishuAgentClientId === localFeishuAgentClientId,
   )
+  const localAgentReachable = Boolean(localFeishuAgentProbe?.reachable)
+  const localAgentReachableForSelection = localClientSelected && localAgentReachable
+  const platformHeartbeatStale = localAgentReachableForSelection && !feishuAgent.online
   const ready = feishuAgent.online && agentConfigured && meegleAuthenticated
   const { platformBaseUrl, downloadBaseUrl } = resolveInstallerUrls()
   const installerUrl = `${downloadBaseUrl}/downloads/install-orbit-agent-macos.sh`
@@ -135,11 +139,13 @@ export function FeishuLiveSyncCard() {
       : '当前 Mac 尚未登记代理'
     : ready
       ? '自动同步就绪'
-      : !feishuAgent.online
-        ? '同步代理离线'
-        : !agentConfigured
-          ? '等待绑定密钥'
-          : '等待飞书授权'
+      : platformHeartbeatStale
+        ? '本机代理在线 · 平台未连通'
+        : !feishuAgent.online
+          ? '同步代理离线'
+          : !agentConfigured
+            ? '等待绑定密钥'
+            : '等待飞书授权'
 
   useEffect(() => {
     if (!basicComponentRepository) return
@@ -371,17 +377,23 @@ export function FeishuLiveSyncCard() {
             aria-label="选择飞书同步执行客户端"
           >
             {!selectedFeishuAgentClientId && <option value="">请选择执行客户端</option>}
-            {feishuAgentClients.map((client) => (
-              <option key={client.clientId} value={client.clientId}>
-                {client.clientName}
-                {client.clientId === localFeishuAgentClientId ? '（当前 Mac）' : ''}
-                {client.machineName && client.machineName !== client.clientName
-                  ? ` · ${client.machineName}`
-                  : ''}{' '}
-                · {client.online ? '在线' : '离线'} ·{' '}
-                {client.clientId.slice(0, 8)}
-              </option>
-            ))}
+            {feishuAgentClients.map((client) => {
+              const isLocalClient = client.clientId === localFeishuAgentClientId
+              const localClientReachable = isLocalClient && localAgentReachable
+              return (
+                <option key={client.clientId} value={client.clientId}>
+                  {client.clientName}
+                  {isLocalClient
+                    ? `（当前 Mac${localClientReachable ? ' · 本机在线' : ''}）`
+                    : ''}
+                  {client.machineName && client.machineName !== client.clientName
+                    ? ` · ${client.machineName}`
+                    : ''}{' '}
+                  · {client.online ? '在线' : localClientReachable ? '平台心跳离线' : '离线'} ·{' '}
+                  {client.clientId.slice(0, 8)}
+                </option>
+              )
+            })}
           </select>
           <small>
             {!selectedClient
@@ -405,7 +417,9 @@ export function FeishuLiveSyncCard() {
                 ? selectedClient
                   ? `${selectedClient.clientName}${selectedClient.clientId === localFeishuAgentClientId ? '（当前 Mac）' : ''}${selectedClient.machineName && selectedClient.machineName !== selectedClient.clientName ? ` (${selectedClient.machineName})` : ''}`
                   : '未选择'
-                : selectedClient?.clientName || '未选择'}
+                : selectedClient
+                  ? `${selectedClient.clientName}${localAgentReachableForSelection ? '（当前 Mac · 本机在线）' : ''}`
+                  : '未选择'}
           </strong>
         </span>
         <span>
@@ -480,13 +494,23 @@ export function FeishuLiveSyncCard() {
         <div className="feishu-live-offline">
           <WifiOff size={16} />
           <div>
-            <strong>{feishuAgent.lastSeenAt ? '同步代理暂时离线' : '尚未收到同步代理心跳'}</strong>
-            <p>
-              {localFeishuAgentClientId
-                ? '已检测到当前 Mac 上的代理。点击“绑定当前 Mac”完成登记。'
+            <strong>
+              {platformHeartbeatStale
+                ? '本机代理在线，但平台未收到心跳'
                 : feishuAgent.lastSeenAt
-                ? `最近心跳：${formatRunTime(feishuAgent.lastSeenAt)}。请确认 launchd 服务仍在运行，恢复后页面会自动上线。`
-                : '本机代理运行后，点击“绑定当前 Mac”即可在浏览器中登记，无需手动运行 npm 命令。首次使用仍需安装一次 Mac 执行代理；浏览器不能代替 macOS 安装或启动本机程序。'}
+                  ? '同步代理暂时离线'
+                  : '尚未收到同步代理心跳'}
+            </strong>
+            <p>
+              {platformHeartbeatStale
+                ? localFeishuAgentProbe?.lastHeartbeatError
+                  ? `本机 127.0.0.1:18787 可访问；最近一次上报平台失败：${localFeishuAgentProbe.lastHeartbeatError}`
+                  : '本机 127.0.0.1:18787 可访问，但平台端尚未收到心跳。请检查本机到平台的网络、代理和 TLS 证书。'
+                : localFeishuAgentClientId
+                  ? '已检测到当前 Mac 上的代理。点击“绑定当前 Mac”完成登记。'
+                  : feishuAgent.lastSeenAt
+                    ? `最近心跳：${formatRunTime(feishuAgent.lastSeenAt)}。请确认 launchd 服务仍在运行，恢复后页面会自动上线。`
+                    : '本机代理运行后，点击“绑定当前 Mac”即可在浏览器中登记，无需手动运行 npm 命令。首次使用仍需安装一次 Mac 执行代理；浏览器不能代替 macOS 安装或启动本机程序。'}
             </p>
           </div>
           {!localFeishuAgentClientId && (

@@ -36,6 +36,8 @@ import {
 import {
   discoverLocalFeishuAgentClientId,
   localAgentIsRegistered,
+  probeLocalFeishuAgent,
+  type LocalFeishuAgentProbe,
 } from './localAgentDiscovery'
 import {
   type Account,
@@ -119,6 +121,7 @@ interface DataContextValue {
   feishuAgentClients: FeishuAgentClientStatus[]
   selectedFeishuAgentClientId?: string
   localFeishuAgentClientId?: string
+  localFeishuAgentProbe?: LocalFeishuAgentProbe
   feishuSyncToken: FeishuSyncTokenStatus
   feishuAgentLogin: FeishuAgentLoginState
   loading: boolean
@@ -197,6 +200,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   >()
   const [localFeishuAgentClientId, setLocalFeishuAgentClientId] = useState<
     string | undefined
+  >()
+  const [localFeishuAgentProbe, setLocalFeishuAgentProbe] = useState<
+    LocalFeishuAgentProbe | undefined
   >()
   const [feishuSyncToken, setFeishuSyncToken] = useState<FeishuSyncTokenStatus>({
     configured: false,
@@ -490,7 +496,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const autoSelectLocalFeishuAgent = useCallback(
     async (clients: FeishuAgentClientStatus[]): Promise<boolean> => {
-      const localClientId = await discoverLocalFeishuAgentClientId()
+      const probe = await probeLocalFeishuAgent()
+      setLocalFeishuAgentProbe(probe)
+      const localClientId = probe?.clientId ?? await discoverLocalFeishuAgentClientId()
       if (localClientId) setLocalFeishuAgentClientId(localClientId)
       if (
         !localClientId ||
@@ -1144,6 +1152,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       feishuAgentClients,
       selectedFeishuAgentClientId,
       localFeishuAgentClientId,
+      localFeishuAgentProbe,
       feishuSyncToken,
       feishuAgentLogin,
       loading,
@@ -1195,6 +1204,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       feishuInboxLoading,
       feishuIntegration,
       localFeishuAgentClientId,
+      localFeishuAgentProbe,
       feishuSnapshot,
       feishuSyncToken,
       importAccounts,
