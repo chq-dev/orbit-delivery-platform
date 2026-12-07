@@ -73,7 +73,7 @@ export function buildMeegleResolutionFields(
     const options = field && Array.isArray(field.option) ? field.option.filter(isRecord) : []
     const option = options.find((item) => scalarText(item.option_name) === label)
     const value = option ? scalarText(option.option_id) : ''
-    return value ? { label, value } : undefined
+    return value || undefined
   }
   const result: Array<{ field_key: string; field_value: unknown }> = []
   const add = (key: string, name: string, value: unknown) => {
@@ -127,17 +127,18 @@ export function resolveMeegleDefect(
   if (fields.length < 5) {
     throw new Error('飞书缺陷字段配置不完整，无法写入是否遗留、是否修订引入、解决方案、根因分析和影响面')
   }
+  const updateFields = () => runner([
+    'workitem',
+    'update',
+    '--project-key',
+    target.projectKey,
+    '--work-item-id',
+    target.workItemId,
+    '--fields',
+    JSON.stringify(fields),
+  ])
   if (currentState.toUpperCase() === 'RESOLVED') {
-    runner([
-      'workitem',
-      'update',
-      '--project-key',
-      target.projectKey,
-      '--work-item-id',
-      target.workItemId,
-      '--params',
-      JSON.stringify({ fields }),
-    ])
+    updateFields()
     return {
       alreadyResolved: true,
       fieldsUpdated: true,
@@ -157,6 +158,7 @@ export function resolveMeegleDefect(
   const transitionId = scalarText(transition.id ?? transition.transition_id)
   if (!transitionId) throw new Error('飞书缺陷“已解决”流转缺少 transition_id')
 
+  updateFields()
   const result = runner([
     'workflow',
     'transition-state',
@@ -166,8 +168,6 @@ export function resolveMeegleDefect(
     target.workItemId,
     '--transition-id',
     transitionId,
-    '--params',
-    JSON.stringify({ fields }),
   ])
   return {
     alreadyResolved: false,
