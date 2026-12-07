@@ -55,7 +55,7 @@ body {
     radial-gradient(circle at 78% 0%, rgba(91, 92, 226, 0.04), transparent 24rem),
     var(--bg);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -222,7 +222,7 @@ p {
 
 .brand-copy strong {
   color: #fff;
-  font-size: 17px;
+  font-size: 18.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
 }
@@ -230,7 +230,7 @@ p {
 .brand-copy span {
   margin-top: 4px;
   color: #8e95b1;
-  font-size: 10.5px;
+  font-size: 13.5px;
   letter-spacing: 0.12em;
 }
 
@@ -269,7 +269,7 @@ p {
   color: #bdbfff;
   border-radius: 8px;
   background: rgba(103, 105, 255, 0.18);
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -282,14 +282,14 @@ p {
 }
 
 .workspace-switcher strong {
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
 .workspace-switcher small {
   margin-top: 1px;
   color: #8f96b1;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .workspace-switcher svg {
@@ -312,7 +312,7 @@ p {
 .nav-group-label {
   padding: 0 12px 7px;
   color: #666e8d;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -369,7 +369,7 @@ p {
 
 .nav-item > span:nth-child(2) {
   flex: 1;
-  font-size: 12.5px;
+  font-size: 15px;
   font-weight: 500;
 }
 
@@ -382,7 +382,7 @@ p {
   color: #c5c7ff;
   border-radius: 6px;
   background: rgba(115, 117, 255, 0.17);
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -441,14 +441,14 @@ p {
 
 .runner-card strong {
   color: #c7ccdd;
-  font-size: 10.5px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 
 .runner-card div span {
   margin-top: 2px;
   color: #666e8b;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .online-dot {
@@ -486,14 +486,14 @@ p {
 
 .sidebar-user strong {
   color: #e3e6f1;
-  font-size: 11.5px;
+  font-size: 14.5px;
   font-weight: 500;
 }
 
 .sidebar-user small {
   margin-top: 1px;
   color: #737b97;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .sidebar-user svg {
@@ -534,7 +534,7 @@ p {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 11.5px;
+  font-size: 14.5px;
 }
 
 .breadcrumb span {
@@ -580,7 +580,7 @@ p {
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .global-search kbd {
@@ -590,7 +590,7 @@ p {
   border-radius: 4px;
   background: #f5f6f9;
   font-family: var(--font-sans);
-  font-size: 8px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -637,7 +637,7 @@ p {
   gap: 7px;
   padding: 4px 2px;
   color: var(--text-soft);
-  font-size: 11.5px;
+  font-size: 14.5px;
   font-weight: 500;
 }
 
@@ -673,12 +673,12 @@ p {
 }
 
 .profile-menu-head strong {
-  font-size: 12px;
+  font-size: 14.5px;
 }
 
 .profile-menu-head span {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .profile-menu > button {
@@ -691,7 +691,7 @@ p {
   color: var(--text-soft);
   text-align: left;
   border-radius: 7px;
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .profile-menu > button:hover {
@@ -707,7 +707,7 @@ p {
   color: var(--primary);
   border-radius: 7px;
   background: var(--primary-soft);
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -740,7 +740,7 @@ p {
 .page-header h1 {
   margin-top: 7px;
   color: #13182d;
-  font-size: 27px;
+  font-size: 29.5px;
   font-weight: 650;
   letter-spacing: -0.035em;
   line-height: 1.25;
@@ -749,7 +749,7 @@ p {
 .page-header > div:first-child > p {
   margin-top: 7px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14.5px;
 }
 
 .eyebrow {
@@ -757,7 +757,7 @@ p {
   align-items: center;
   gap: 5px;
   color: #868da3;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -782,7 +782,7 @@ p {
   gap: 7px;
   padding: 0 14px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   transition: 0.18s ease;
@@ -862,13 +862,13 @@ p {
   height: 27px;
   padding: 0 8px;
   border-radius: 6px;
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .btn-sm {
   height: 31px;
   padding: 0 10px;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .btn-glow {
@@ -897,7 +897,7 @@ p {
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 500;
   transition: color 0.18s ease;
 }
@@ -916,7 +916,7 @@ p {
   border: 1px solid #eceef4;
   border-radius: 6px;
   background: #f9fafc;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -930,7 +930,7 @@ p {
 
 .section-heading h2 {
   color: #20253a;
-  font-size: 13.5px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -938,7 +938,7 @@ p {
 .section-heading p {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .badge {
@@ -948,7 +948,7 @@ p {
   gap: 5px;
   padding: 2px 7px;
   border-radius: 5px;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
@@ -1000,7 +1000,7 @@ p {
 
 .status-stack .feishu-status-hint {
   color: #7d8498;
-  font-size: 8px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -1012,7 +1012,7 @@ p {
   place-items: center;
   color: #fff;
   border-radius: 9px;
-  font-size: 10.5px;
+  font-size: 13.5px;
   font-weight: 600;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 }
@@ -1022,7 +1022,7 @@ p {
   height: 24px;
   flex-basis: 24px;
   border-radius: 7px;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .avatar-lg {
@@ -1030,7 +1030,7 @@ p {
   height: 40px;
   flex-basis: 40px;
   border-radius: 12px;
-  font-size: 13px;
+  font-size: 15.5px;
 }
 
 .spin {
@@ -1147,20 +1147,20 @@ p {
   color: #168c76;
   border-radius: 4px;
   background: #edf9f5;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .metric-label {
   margin-top: 13px;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .metric-value {
   margin-top: 2px;
   color: #171c32;
-  font-size: 25px;
+  font-size: 27.5px;
   font-weight: 650;
   letter-spacing: -0.045em;
   line-height: 1.2;
@@ -1169,7 +1169,7 @@ p {
 .metric-value small {
   margin-left: 2px;
   color: #4e566c;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 500;
 }
 
@@ -1185,7 +1185,7 @@ p {
 .metric-bottom > span {
   padding-bottom: 3px;
   color: #8b92a5;
-  font-size: 8.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -1249,13 +1249,13 @@ p {
 
 .active-delivery-empty h2 {
   color: #fff;
-  font-size: 24px;
+  font-size: 26.5px;
 }
 
 .active-delivery-empty p {
   max-width: 480px;
   color: rgba(255, 255, 255, 0.62);
-  font-size: 12px;
+  font-size: 14.5px;
   line-height: 1.7;
 }
 
@@ -1328,7 +1328,7 @@ p {
   border: 1px solid rgba(60, 207, 180, 0.23);
   border-radius: 5px;
   background: rgba(44, 183, 159, 0.1);
-  font-size: 7.5px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.09em;
 }
@@ -1351,7 +1351,7 @@ p {
 .run-id {
   color: #858ba9;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 9px;
+  font-size: 12.5px;
   letter-spacing: 0.03em;
 }
 
@@ -1366,7 +1366,7 @@ p {
 .active-delivery-title-row h2 {
   margin-top: 4px;
   color: #f5f6fc;
-  font-size: 21px;
+  font-size: 23px;
   font-weight: 600;
   letter-spacing: -0.025em;
 }
@@ -1377,7 +1377,7 @@ p {
   border: 1px solid rgba(153, 155, 255, 0.18);
   border-radius: 6px;
   background: rgba(126, 128, 255, 0.11);
-  font-size: 8.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -1393,7 +1393,7 @@ p {
   align-items: center;
   gap: 5px;
   color: #8d94b2;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .active-meta-row svg {
@@ -1412,20 +1412,20 @@ p {
   display: flex;
   flex-direction: column;
   color: #d9dcec;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .hero-progress-head small {
   margin-top: 2px;
   color: #6d7493;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 400;
 }
 
 .hero-progress-head strong {
   color: #b9baff;
-  font-size: 16px;
+  font-size: 17.5px;
   font-weight: 600;
 }
 
@@ -1468,13 +1468,13 @@ p {
 
 .version-label {
   color: #686f8f;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .active-delivery-footer strong {
   color: #c7cbea;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -1483,7 +1483,7 @@ p {
   align-items: center;
   gap: 5px;
   color: #abaefc;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -1525,7 +1525,7 @@ p {
   border: 1.5px solid #dfe2ea;
   border-radius: 50%;
   background: #fff;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -1558,7 +1558,7 @@ p {
 .pipeline-step-copy strong {
   overflow: hidden;
   color: #4f566d;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1572,7 +1572,7 @@ p {
   margin-top: 2px;
   overflow: hidden;
   color: #9ba2b3;
-  font-size: 7px;
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1639,7 +1639,7 @@ p {
 }
 
 .pipeline-steps-compact .pipeline-step-copy strong {
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .efficiency-card {
@@ -1683,19 +1683,19 @@ p {
 
 .efficiency-ring strong {
   color: #252b43;
-  font-size: 21px;
+  font-size: 23px;
   font-weight: 650;
   letter-spacing: -0.045em;
 }
 
 .efficiency-ring strong small {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .efficiency-ring span {
   margin-top: -1px;
   color: #959caf;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .efficiency-summary {
@@ -1709,13 +1709,13 @@ p {
   align-items: center;
   gap: 5px;
   color: #878fa3;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .efficiency-summary strong {
   margin-left: auto;
   color: #444b62;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1732,7 +1732,7 @@ p {
   gap: 8px;
   padding: 7px 0;
   border-top: 1px solid #f1f2f6;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .efficiency-list > div > span:nth-child(2) {
@@ -1742,7 +1742,7 @@ p {
 .efficiency-list strong {
   margin-left: auto;
   color: #41485f;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1778,7 +1778,7 @@ p {
   color: #848b9f;
   border-radius: 7px;
   background: #f8f9fb;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .runner-online-row > span:first-child {
@@ -1828,7 +1828,7 @@ p {
   color: #fff;
   border-radius: 8px;
   background: #5b5ce2;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -1853,7 +1853,7 @@ p {
 
 .repo-status-name strong {
   color: #30364d;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1863,7 +1863,7 @@ p {
   gap: 3px;
   margin-top: 2px;
   color: #9299aa;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .repo-version {
@@ -1874,13 +1874,13 @@ p {
 
 .repo-version small {
   color: #a0a6b6;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .repo-version strong {
   margin-top: 1px;
   color: #626a7f;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -1890,7 +1890,7 @@ p {
   align-items: center;
   gap: 4px;
   color: #758094;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .repo-health > span {
@@ -1918,7 +1918,7 @@ p {
 
 .repo-last-run small {
   color: #a0a6b6;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .row-chevron {
@@ -1979,7 +1979,7 @@ p {
 .attention-copy strong {
   overflow: hidden;
   color: #3e455b;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1989,7 +1989,7 @@ p {
 .attention-copy small {
   margin-top: 2px;
   color: #9ba1b1;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .recent-runs-card {
@@ -2017,7 +2017,7 @@ p {
   padding: 9px 10px;
   color: #9299aa;
   border-bottom: 1px solid #eceef3;
-  font-size: 7.5px;
+  font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -2027,7 +2027,7 @@ p {
   padding: 10px;
   color: #555d73;
   border-bottom: 1px solid #f2f3f7;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .data-table tbody tr {
@@ -2067,7 +2067,7 @@ p {
 .table-repo-cell strong {
   overflow: hidden;
   color: #3e455b;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2081,7 +2081,7 @@ p {
   gap: 3px;
   margin-top: 2px;
   color: #9ba1b1;
-  font-size: 7.2px;
+  font-size: 11.5px;
 }
 
 .run-dot {
@@ -2113,14 +2113,14 @@ p {
   border-radius: 4px;
   background: #fafbfd;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 7.5px;
+  font-size: 11.5px;
   white-space: nowrap;
 }
 
 .stage-summary-cell,
 .muted-cell {
   color: #7d8498;
-  font-size: 8px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -2179,7 +2179,7 @@ p {
 
 .modal-header h2 {
   color: #1c2138;
-  font-size: 17px;
+  font-size: 18.5px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -2187,7 +2187,7 @@ p {
 .modal-header p {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .modal-close {
@@ -2218,7 +2218,7 @@ p {
   align-items: center;
   gap: 6px;
   color: #8b92a5;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .modal-footer-hint svg {
@@ -2243,7 +2243,7 @@ p {
   align-items: center;
   gap: 4px;
   color: #4b5269;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -2255,7 +2255,7 @@ p {
 .field-label small {
   margin-left: auto;
   color: #a2a8b7;
-  font-size: 7.5px;
+  font-size: 11.5px;
   font-weight: 400;
 }
 
@@ -2271,7 +2271,7 @@ p {
   border-radius: 8px;
   outline: 0;
   background: #fff;
-  font-size: 10px;
+  font-size: 13px;
   transition: 0.18s ease;
 }
 
@@ -2329,7 +2329,7 @@ p {
   border: 1px solid #e2e5ec;
   border-radius: 8px;
   background: #f8f9fb;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .readonly-input svg {
@@ -2344,7 +2344,7 @@ p {
   color: #7e8598;
   border-radius: 8px;
   background: #f7f8fb;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .form-note svg {
@@ -2387,7 +2387,7 @@ p {
   height: 32px;
   color: #7d8498;
   border-radius: 7px;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -2454,14 +2454,14 @@ p {
 
 .toast-copy strong {
   color: #30364c;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .toast-copy p {
   margin-top: 2px;
   color: #838a9d;
-  font-size: 8.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -2498,18 +2498,18 @@ p {
   color: #9da3b3;
   border-radius: 12px;
   background: #f4f5f8;
-  font-size: 17px;
+  font-size: 18.5px;
 }
 
 .empty-state h3 {
   color: #5b6277;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 500;
 }
 
 .empty-state p {
   margin-top: 3px;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 /* Delivery dialog */
@@ -2553,13 +2553,13 @@ p {
 
 .requirement-context-head strong {
   color: #2c334c;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .requirement-context-head small {
   color: #8d94a7;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -2567,7 +2567,7 @@ p {
   flex: 0 0 auto;
   padding: 4px 8px;
   border-radius: 999px;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -2617,7 +2617,7 @@ p {
 .screenshot-thumb > span {
   overflow: hidden;
   color: #8d94a5;
-  font-size: 7px;
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2653,14 +2653,14 @@ p {
 }
 
 .screenshot-add span {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .screenshot-add small,
 .screenshot-saved-note {
   color: #9aa1b2;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .screenshot-saved-note {
@@ -2699,7 +2699,7 @@ p {
 .delivery-progress-head h3 {
   margin: 5px 0 0;
   color: #29304a;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -2709,7 +2709,7 @@ p {
   color: #6b7186;
   border-radius: 999px;
   background: #f0f1f5;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -2746,13 +2746,13 @@ p {
 
 .delivery-progress-metrics span {
   color: #8a90a5;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .delivery-progress-metrics strong {
   color: #3e455b;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -2767,7 +2767,7 @@ p {
   gap: 5px;
   margin: 7px 0 0;
   color: #9a641f;
-  font-size: 9px;
+  font-size: 12.5px;
   line-height: 1.45;
 }
 
@@ -2782,7 +2782,7 @@ p {
   gap: 5px;
   margin: 7px 0 0;
   color: #5f6680;
-  font-size: 9px;
+  font-size: 12.5px;
   line-height: 1.45;
 }
 
@@ -2798,7 +2798,7 @@ p {
 
 .delivery-progress-panel .pipeline-step-copy strong {
   color: #4c5369;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .delivery-progress-panel .pipeline-step-failed .pipeline-step-copy strong {
@@ -2831,7 +2831,7 @@ p {
 
 .delivery-local-process strong {
   color: #333a52;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -2839,7 +2839,7 @@ p {
 .delivery-local-process p {
   margin: 0;
   color: #6f7590;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .delivery-local-process.failed {
@@ -2929,14 +2929,14 @@ p {
 
 .delivery-run-dock-copy strong {
   color: #30364c;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .delivery-run-dock-copy small {
   overflow: hidden;
   color: #747b91;
-  font-size: 9px;
+  font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2969,7 +2969,7 @@ p {
   align-items: start;
   gap: 7px;
   color: #7b8297;
-  font-size: 9px;
+  font-size: 12.5px;
   line-height: 1.45;
 }
 
@@ -2985,7 +2985,7 @@ p {
 .delivery-progress-log-duration {
   color: #8a90a5;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 8px;
+  font-size: 12px;
   text-align: right;
   white-space: nowrap;
 }
@@ -3020,7 +3020,7 @@ p {
   color: #a62f2f;
   border-radius: 7px;
   background: #fdf0f0;
-  font-size: 9.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -3066,7 +3066,7 @@ p {
   outline: 0;
   background: transparent;
   box-shadow: none !important;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .work-item-picker-control input::placeholder {
@@ -3113,7 +3113,7 @@ p {
   color: #8d95a8;
   border-bottom: 1px solid #eef0f4;
   background: #fafbfd;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .work-item-picker-options {
@@ -3125,7 +3125,7 @@ p {
   padding: 20px 12px;
   color: #969daf;
   text-align: center;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .work-item-option {
@@ -3161,7 +3161,7 @@ p {
   place-items: center;
   padding: 0 6px;
   border-radius: 5px;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -3186,7 +3186,7 @@ p {
 .work-item-option-copy strong {
   overflow: hidden;
   color: #3d455c;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3195,7 +3195,7 @@ p {
 .work-item-option-copy small {
   overflow: hidden;
   color: #9299ab;
-  font-size: 8px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3205,7 +3205,7 @@ p {
   flex: 0 0 auto;
   overflow: hidden;
   color: #737b90;
-  font-size: 8px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3275,14 +3275,14 @@ p {
 
 .check-row strong {
   color: #444b62;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .check-row small {
   margin-top: 2px;
   color: #959cad;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .delivery-preview {
@@ -3309,7 +3309,7 @@ p {
   position: relative;
   margin-top: 10px;
   color: #f3f4fb;
-  font-size: 16px;
+  font-size: 17.5px;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.4;
@@ -3356,7 +3356,7 @@ p {
 }
 
 .preview-route span {
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -3364,7 +3364,7 @@ p {
   grid-column: 2;
   margin-top: -1px;
   color: #6e7594;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .preview-footer {
@@ -3377,7 +3377,7 @@ p {
   padding-top: 12px;
   color: #777f9f;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 /* Local Feishu import */
@@ -3412,7 +3412,7 @@ p {
 
 .feishu-local-source strong {
   color: #3f4d72;
-  font-size: 10.5px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
@@ -3421,7 +3421,7 @@ p {
   overflow: hidden;
   color: #929bb0;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 7.5px;
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3436,7 +3436,7 @@ p {
   border: 1px solid #d5eee8;
   border-radius: 5px;
   background: #effaf7;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .feishu-inbox-head {
@@ -3452,7 +3452,7 @@ p {
   align-items: center;
   gap: 6px;
   color: #727b91;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -3465,12 +3465,12 @@ p {
   color: #4f51c5;
   border-radius: 5px;
   background: #efefff;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .feishu-inbox-head small {
   color: #9ca3b3;
-  font-size: 7.5px;
+  font-size: 11.5px;
   font-weight: 400;
 }
 
@@ -3553,7 +3553,7 @@ p {
 .feishu-inbox-title-row strong {
   overflow: hidden;
   color: #41485e;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3564,7 +3564,7 @@ p {
   color: #2b8c79;
   border-radius: 4px;
   background: #eaf8f4;
-  font-size: 7px;
+  font-size: 11.5px;
   white-space: nowrap;
 }
 
@@ -3572,7 +3572,7 @@ p {
   margin-top: 3px;
   overflow: hidden;
   color: #7f879a;
-  font-size: 8.5px;
+  font-size: 12px;
   line-height: 1.55;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -3583,7 +3583,7 @@ p {
 .feishu-inbox-meta {
   margin-top: 4px;
   color: #9ca2b2;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .feishu-inbox-side {
@@ -3597,7 +3597,7 @@ p {
   color: #9ca3b3;
   border: 1px dashed #e1e4ec;
   border-radius: 9px;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 /* Repositories */
@@ -3663,13 +3663,13 @@ p {
 
 .repo-summary-strip small {
   color: #8f96a8;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .repo-summary-strip strong {
   margin-top: 1px;
   color: #353c53;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -3699,7 +3699,7 @@ p {
   padding: 0 11px;
   color: #777f93;
   border-radius: 7px;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -3721,7 +3721,7 @@ p {
   padding: 0 4px;
   border-radius: 4px;
   background: #eff0f5;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .filter-chips.compact {
@@ -3759,7 +3759,7 @@ p {
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .toolbar-search.narrow {
@@ -3793,7 +3793,7 @@ p {
   height: 37px;
   flex-basis: 37px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 15.5px;
   box-shadow: 0 5px 13px rgba(34, 39, 70, 0.11);
 }
 
@@ -3808,7 +3808,7 @@ p {
 .repo-card-title h2 {
   overflow: hidden;
   color: #30364d;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
@@ -3820,7 +3820,7 @@ p {
   overflow: hidden;
   color: #969daf;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 7.5px;
+  font-size: 11.5px;
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3875,7 +3875,7 @@ p {
   border-radius: 7px;
   background: #fafbfc;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .repo-branch-pill svg {
@@ -3886,7 +3886,7 @@ p {
   margin-left: auto;
   color: #a0a6b6;
   font-family: var(--font-sans);
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .repo-branch-edit {
@@ -3898,7 +3898,7 @@ p {
   border: 0;
   background: transparent;
   font-family: var(--font-sans);
-  font-size: 7px;
+  font-size: 11.5px;
   cursor: pointer;
   transition: color 0.16s ease;
 }
@@ -3916,7 +3916,7 @@ p {
   padding: 0 2px;
   color: #7d8599;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .repo-local-path svg {
@@ -3950,14 +3950,14 @@ p {
 
 .repo-meta-grid small {
   color: #989fb0;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .repo-meta-grid strong {
   margin-top: 2px;
   overflow: hidden;
   color: #4b5268;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3994,7 +3994,7 @@ p {
 
 .repo-latest-run small {
   color: #9ba2b2;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .repo-latest-run > div > span {
@@ -4006,7 +4006,7 @@ p {
 
 .repo-latest-run strong {
   color: #545b71;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -4036,7 +4036,7 @@ p {
 
 .repo-build-latest small {
   color: #9ba2b2;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .repo-build-latest-copy {
@@ -4048,14 +4048,14 @@ p {
 
 .repo-build-latest-copy strong {
   color: #545b71;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .repo-build-latest-copy em {
   overflow: hidden;
   color: #8f96a8;
-  font-size: 7px;
+  font-size: 11.5px;
   font-style: normal;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4065,7 +4065,7 @@ p {
   height: 27px;
   flex: 0 0 auto;
   padding: 0 7px;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .repo-build-latest-running,
@@ -4137,13 +4137,13 @@ p {
 }
 
 .repo-build-section-head strong {
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .repo-build-section-head small {
   max-width: 250px;
   color: #969caf;
-  font-size: 7.5px;
+  font-size: 11.5px;
   line-height: 1.5;
   text-align: right;
 }
@@ -4157,7 +4157,7 @@ p {
   color: #b87931;
   border-radius: 6px;
   background: #fff8f0;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 /* Accounts */
@@ -4191,14 +4191,14 @@ p {
 
 .security-banner strong {
   color: #3a4768;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .security-banner p {
   margin-top: 2px;
   color: #7a86a0;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .security-status {
@@ -4210,7 +4210,7 @@ p {
   border: 1px solid #d6eee8;
   border-radius: 5px;
   background: #effaf7;
-  font-size: 7.5px;
+  font-size: 11.5px;
   white-space: nowrap;
 }
 
@@ -4252,14 +4252,14 @@ p {
 
 .feishu-integration-title h2 {
   color: #34405f;
-  font-size: 13px;
+  font-size: 15.5px;
   font-weight: 600;
 }
 
 .feishu-integration-title p {
   margin-top: 2px;
   color: #7d88a1;
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .feishu-integration-body {
@@ -4285,13 +4285,13 @@ p {
 
 .feishu-integration-meta small {
   color: #959db0;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .feishu-integration-meta strong {
   overflow: hidden;
   color: #47526e;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4304,7 +4304,7 @@ p {
   padding-top: 10px;
   border-top: 1px dashed #e5ebf6;
   color: #70809c;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .feishu-integration-status-row > span {
@@ -4322,7 +4322,7 @@ p {
   overflow: hidden;
   color: #68769a;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 8px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4346,13 +4346,13 @@ p {
 
 .feishu-integration-empty strong {
   color: #4c5874;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .feishu-integration-empty p {
   margin-top: 2px;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .feishu-integration-actions {
@@ -4364,7 +4364,7 @@ p {
 .feishu-integration-actions .btn {
   min-height: 31px;
   padding: 0 12px;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .feishu-disconnect {
@@ -4436,14 +4436,14 @@ p {
 
 .feishu-live-title h2 {
   color: #34405f;
-  font-size: 13px;
+  font-size: 15.5px;
   font-weight: 600;
 }
 
 .feishu-live-title p {
   margin-top: 2px;
   color: #7d88a1;
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .feishu-agent-client-picker {
@@ -4460,7 +4460,7 @@ p {
 
 .feishu-agent-client-picker > span {
   color: #56627d;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -4468,7 +4468,7 @@ p {
   min-width: 0;
   padding: 7px 9px;
   color: #3d4a67;
-  font-size: 10px;
+  font-size: 13px;
   border: 1px solid #cddfda;
   border-radius: 7px;
   background: #fff;
@@ -4478,7 +4478,7 @@ p {
   min-width: 0;
   overflow: hidden;
   color: #8490a6;
-  font-size: 8.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4503,7 +4503,7 @@ p {
 
 .feishu-local-repo-path label span {
   color: #56627d;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -4512,7 +4512,7 @@ p {
   min-width: 0;
   padding: 7px 9px;
   color: #3d4a67;
-  font-size: 10px;
+  font-size: 13px;
   border: 1px solid #cddfda;
   border-radius: 7px;
   background: #fff;
@@ -4521,7 +4521,7 @@ p {
 .feishu-local-repo-path small {
   min-width: 0;
   color: #8490a6;
-  font-size: 8.5px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -4546,13 +4546,13 @@ p {
 .feishu-agent-pairing-row strong {
   display: block;
   color: #465273;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .feishu-agent-pairing-head p {
   margin-top: 3px;
   color: #8290ad;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .feishu-agent-pairing-path {
@@ -4562,7 +4562,7 @@ p {
 
 .feishu-agent-pairing-path > span {
   color: #56627d;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -4571,7 +4571,7 @@ p {
   min-width: 0;
   padding: 7px 9px;
   color: #3d4a67;
-  font-size: 10px;
+  font-size: 13px;
   border: 1px solid #d3daec;
   border-radius: 7px;
   background: #fff;
@@ -4580,7 +4580,7 @@ p {
 .feishu-agent-pairing-path small,
 .feishu-agent-pairing-security {
   color: #8590aa;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .feishu-agent-pairing-empty {
@@ -4588,7 +4588,7 @@ p {
   gap: 8px;
   padding: 10px;
   color: #75819e;
-  font-size: 9px;
+  font-size: 12.5px;
   border-radius: 7px;
   background: #fff;
 }
@@ -4630,7 +4630,7 @@ p {
   display: block;
   margin-top: 3px;
   color: #7b87a2;
-  font-size: 8.5px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -4659,13 +4659,13 @@ p {
 
 .feishu-live-meta small {
   color: #959db0;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .feishu-live-meta strong {
   overflow: hidden;
   color: #47526e;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4700,7 +4700,7 @@ p {
   gap: 7px;
   margin-top: 10px;
   color: #6c7b91;
-  font-size: 8.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -4720,7 +4720,7 @@ p {
 .feishu-live-note code {
   margin-left: auto;
   color: #6e8294;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .feishu-live-offline,
@@ -4732,7 +4732,7 @@ p {
   margin-top: 11px;
   padding: 10px 11px;
   border-radius: 8px;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .feishu-live-offline {
@@ -4756,7 +4756,7 @@ p {
   align-items: center;
   gap: 5px;
   color: #4c5874;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -4779,7 +4779,7 @@ p {
   color: #8d633a;
   border-radius: 5px;
   background: #fff3df;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .feishu-live-warning {
@@ -4817,7 +4817,7 @@ p {
   align-items: center;
   gap: 3px;
   color: #376bd4;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -4828,7 +4828,7 @@ p {
   border: 1px solid #dce6fa;
   border-radius: 5px;
   background: #fff;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .feishu-token-once code {
@@ -4839,7 +4839,7 @@ p {
 .feishu-login-challenge > small {
   width: 100%;
   color: #7e8ba2;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .feishu-login-challenge > small.is-error {
@@ -4855,7 +4855,7 @@ p {
 .feishu-live-actions .btn {
   min-height: 31px;
   padding: 0 12px;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .feishu-live-ready,
@@ -4865,7 +4865,7 @@ p {
   gap: 4px;
   margin-left: auto;
   color: #49806f;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .feishu-live-command {
@@ -4907,7 +4907,7 @@ p {
   flex: 0 0 34px;
   place-items: center;
   border-radius: 9px;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -4921,7 +4921,7 @@ p {
 
 .platform-card-head strong {
   color: #3b4259;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -4929,7 +4929,7 @@ p {
   margin-top: 1px;
   overflow: hidden;
   color: #999fb0;
-  font-size: 7px;
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -4942,7 +4942,7 @@ p {
   color: #7d8498;
   border-radius: 6px;
   background: #f3f4f7;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -4972,7 +4972,7 @@ p {
   color: #fff;
   border-radius: 6px;
   background: linear-gradient(135deg, #7779e1, #5557c9);
-  font-size: 7.5px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -4981,7 +4981,7 @@ p {
   height: 28px;
   flex-basis: 28px;
   border-radius: 7px;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .platform-account-preview > span > span:nth-child(2) {
@@ -4994,7 +4994,7 @@ p {
 .platform-account-preview strong {
   overflow: hidden;
   color: #555c72;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5002,7 +5002,7 @@ p {
 
 .platform-account-preview small {
   color: #a0a6b5;
-  font-size: 6.5px;
+  font-size: 11.5px;
 }
 
 .account-status-dot {
@@ -5026,7 +5026,7 @@ p {
   color: #a5abba;
   border: 1px dashed #e7e9ef;
   border-radius: 7px;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .platform-add {
@@ -5040,7 +5040,7 @@ p {
   color: #757d91;
   border-radius: 6px;
   background: #f7f8fa;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -5067,7 +5067,7 @@ p {
   border: 1px solid #dfe7ff;
   border-radius: 6px;
   background: #f5f8ff;
-  font-size: 7.5px;
+  font-size: 11.5px;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -5120,14 +5120,14 @@ p {
 
 .card-toolbar h2 {
   color: #252b42;
-  font-size: 13px;
+  font-size: 15.5px;
   font-weight: 600;
 }
 
 .card-toolbar p {
   margin-top: 3px;
   color: #8f96a8;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .toolbar-right {
@@ -5150,7 +5150,7 @@ p {
   place-items: center;
   padding: 0 6px;
   border-radius: 5px;
-  font-size: 7px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
@@ -5167,13 +5167,13 @@ p {
 
 .account-cell strong {
   color: #41485f;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .account-cell small {
   color: #9ba1b1;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .secret-cell {
@@ -5182,7 +5182,7 @@ p {
   gap: 4px;
   color: #8c93a6;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 7.5px;
+  font-size: 11.5px;
   white-space: nowrap;
 }
 
@@ -5234,7 +5234,7 @@ p {
   padding: 0 9px;
   color: #555d73;
   border-radius: 6px;
-  font-size: 9px;
+  font-size: 12.5px;
   text-align: left;
 }
 
@@ -5267,7 +5267,7 @@ p {
   padding: 0 11px;
   color: #7e8599;
   border-radius: 7px;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -5295,7 +5295,7 @@ p {
   border: 1px solid #e7e9ef;
   border-radius: 9px;
   background: #fff;
-  font-size: 8.5px;
+  font-size: 12px;
   text-align: left;
   transition: 0.18s ease;
 }
@@ -5324,7 +5324,7 @@ p {
   height: 27px;
   place-items: center;
   border-radius: 7px;
-  font-size: 7px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
@@ -5345,13 +5345,13 @@ p {
 
 .credential-note strong {
   color: #4d5b7c;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .credential-note p {
   margin-top: 2px;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -5393,13 +5393,13 @@ p {
 
 .upload-zone strong {
   color: #62697e;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 .upload-zone small {
   color: #a0a6b5;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .import-divider {
@@ -5409,7 +5409,7 @@ p {
   justify-content: center;
   margin: 13px 0;
   color: #a1a7b6;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .import-divider::before,
@@ -5426,7 +5426,7 @@ p {
 
 .import-textarea {
   font-family: 'SFMono-Regular', Consolas, monospace !important;
-  font-size: 8.5px !important;
+  font-size: 12px !important;
 }
 
 .form-error {
@@ -5435,7 +5435,7 @@ p {
   color: #c14d59;
   border-radius: 6px;
   background: #fff0f1;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .build-mode-grid {
@@ -5505,13 +5505,13 @@ p {
 
 .build-mode-card strong {
   color: #444b61;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .build-mode-card small {
   overflow: hidden;
   color: #939aae;
-  font-size: 7.5px;
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5541,7 +5541,7 @@ p {
 
 .local-build-summary small {
   color: #969daf;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .local-build-summary code,
@@ -5549,7 +5549,7 @@ p {
   overflow: hidden;
   color: #4f566d;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.55;
   text-overflow: ellipsis;
   white-space: pre-wrap;
@@ -5611,12 +5611,12 @@ p {
 
 .local-build-result-head strong {
   color: #3f4b5f;
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .local-build-result-head small {
   color: #8790a2;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .local-build-step-card {
@@ -5636,12 +5636,12 @@ p {
 
 .local-build-step-card strong {
   color: #4b5268;
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .local-build-step-card > div > span {
   color: #8c94a7;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .local-build-step-card > code {
@@ -5660,7 +5660,7 @@ p {
   border-radius: 6px;
   background: #f6f7fa;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 7.5px;
+  font-size: 11.5px;
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
@@ -5702,12 +5702,12 @@ p {
 
 .project-build-status-hero strong {
   color: #444b61;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .project-build-status-hero small {
   color: #8e95a8;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .project-build-success .project-build-status-icon {
@@ -5736,7 +5736,7 @@ p {
   border: 1px solid #f1dfc5;
   border-radius: 8px;
   background: #fff9ef;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.55;
 }
 
@@ -5760,13 +5760,13 @@ p {
 
 .project-build-meta small {
   color: #9ba2b2;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .project-build-meta strong {
   overflow: hidden;
   color: #52596f;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5793,13 +5793,13 @@ p {
 
 .build-state strong {
   color: #4d5469;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .build-state p {
   max-width: 360px;
-  font-size: 8.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -5840,14 +5840,14 @@ p {
 
 .build-job-summary strong {
   color: #41485f;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .build-job-summary small {
   max-width: 420px;
   overflow: hidden;
   color: #8d94a8;
-  font-size: 8px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5858,7 +5858,7 @@ p {
   color: #6b45c7;
   border-radius: 999px;
   background: #eee8ff;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -5885,13 +5885,13 @@ p {
 
 .build-result-card strong {
   color: #2f5d54;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .build-result-card p {
   margin-top: 3px;
   color: #708f88;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .build-result-links {
@@ -5903,7 +5903,7 @@ p {
 
 .build-result-links .btn {
   height: 32px;
-  font-size: 9.5px;
+  font-size: 13px;
   text-decoration: none;
 }
 
@@ -5926,13 +5926,13 @@ p {
   align-items: center;
   gap: 4px;
   color: #3c8c7b;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .import-preview-head small {
   color: #b07c3f;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .import-preview-row {
@@ -5946,14 +5946,14 @@ p {
 .import-preview-row strong {
   min-width: 120px;
   color: #4a5167;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .import-preview-row > small {
   margin-left: auto;
   color: #9aa1b1;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .import-preview-row > svg {
@@ -5964,7 +5964,7 @@ p {
   padding: 5px 6px 0;
   color: #949bab;
   border-top: 1px solid #eff0f4;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 /* Work items */
@@ -6003,7 +6003,7 @@ p {
   border-radius: 8px;
   background: linear-gradient(135deg, #4d86ff, #3370ff);
   box-shadow: 0 4px 10px rgba(51, 112, 255, 0.18);
-  font-size: 7.5px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -6017,7 +6017,7 @@ p {
   border-radius: 8px;
   background: linear-gradient(135deg, #ee6a55, #d94a3a);
   box-shadow: 0 4px 10px rgba(217, 74, 58, 0.18);
-  font-size: 7.5px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -6072,7 +6072,7 @@ p {
 
 .ruijie-source-card strong {
   color: #713f36;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -6080,7 +6080,7 @@ p {
   overflow: hidden;
   margin-top: 2px;
   color: #a98680;
-  font-size: 8px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -6090,7 +6090,7 @@ p {
   align-items: center;
   gap: 4px;
   color: #a44a3c;
-  font-size: 8px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -6117,14 +6117,14 @@ p {
 }
 
 .ruijie-sync-result-head strong {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .ruijie-sync-result-head small,
 .ruijie-sync-result > p {
   color: #7d9a8f;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .ruijie-bug-list {
@@ -6157,13 +6157,13 @@ p {
   flex: 0 0 auto;
   color: #b04a3a;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .ruijie-bug-title {
   flex: 1;
   overflow: hidden;
-  font-size: 9px;
+  font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -6180,14 +6180,14 @@ p {
 
 .integration-source strong {
   color: #3e4d73;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .integration-source small {
   margin-top: 1px;
   color: #8d98b2;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .integration-link-actions {
@@ -6206,7 +6206,7 @@ p {
   border: 1px solid #dce5fb;
   border-radius: 6px;
   background: #fff;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -6237,12 +6237,12 @@ p {
 
 .work-summary-item small {
   color: #9299ab;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .work-summary-item strong {
   color: #363d54;
-  font-size: 15px;
+  font-size: 16.5px;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -6250,7 +6250,7 @@ p {
 .work-summary-note {
   margin-left: auto;
   color: #a0a6b5;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .work-items-topbar {
@@ -6278,7 +6278,7 @@ p {
   padding: 0 10px;
   color: #7a8296;
   border-radius: 7px;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -6300,7 +6300,7 @@ p {
   color: #8e95a8;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.65);
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .work-tabs button.active span {
@@ -6313,7 +6313,7 @@ p {
   min-height: 32px;
   padding: 0 26px 0 9px;
   color: #757d91;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .work-filter-select {
@@ -6370,7 +6370,7 @@ p {
   max-width: 260px;
   overflow: hidden;
   color: #3d445a;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6379,7 +6379,7 @@ p {
 .work-item-title-cell small {
   margin-top: 2px;
   color: #9ba1b1;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .member-cell {
@@ -6387,7 +6387,7 @@ p {
   align-items: center;
   gap: 5px;
   color: #5d6479;
-  font-size: 8px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -6407,7 +6407,7 @@ p {
   padding: 12px 0;
   color: #959cad;
   border-top: 1px solid #f0f1f5;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .table-footer-meta,
@@ -6420,13 +6420,13 @@ p {
 
 .page-size-control {
   color: #959cad;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .page-size-control .compact-select {
   height: 24px;
   padding: 0 6px;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .pagination {
@@ -6443,7 +6443,7 @@ p {
   border: 1px solid #e9ebf0;
   border-radius: 5px;
   background: #fff;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .pagination button.active {
@@ -6466,7 +6466,7 @@ p {
   min-width: 16px;
   color: #aeb4c2;
   text-align: center;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .table-empty {
@@ -6494,13 +6494,13 @@ p {
 
 .detail-description > span {
   color: #8f96a8;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .detail-description p {
   margin-top: 5px;
   color: #4e556b;
-  font-size: 9.5px;
+  font-size: 13px;
   line-height: 1.75;
 }
 
@@ -6520,7 +6520,7 @@ p {
 
 .detail-grid small {
   color: #959cad;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .detail-grid strong {
@@ -6529,7 +6529,7 @@ p {
   gap: 4px;
   margin-top: 3px;
   color: #4c5369;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -6543,7 +6543,7 @@ p {
   border: 1px dashed #dfe2ea;
   border-radius: 8px;
   background: #fbfbfd;
-  font-size: 8.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -6567,7 +6567,7 @@ p {
   align-items: center;
   gap: 5px;
   color: #5255bf;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -6576,7 +6576,7 @@ p {
   overflow: hidden;
   color: #616a83;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.65;
   white-space: pre-wrap;
   -webkit-line-clamp: 4;
@@ -6594,7 +6594,7 @@ p {
 .skill-chain-label {
   margin-right: 2px;
   color: #8b91a6;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .skill-chip {
@@ -6604,7 +6604,7 @@ p {
   border-radius: 4px;
   background: #f4f5ff;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 6.8px;
+  font-size: 11.5px;
 }
 
 .skill-instruction-panel p {
@@ -6612,7 +6612,7 @@ p {
   padding-top: 7px;
   color: #9299ab;
   border-top: 1px solid #eaecf7;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 /* Pipelines */
@@ -6636,12 +6636,12 @@ p {
 
 .pipeline-stats-row small {
   color: #8f96a8;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .pipeline-stats-row strong {
   color: #3b4259;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -6660,7 +6660,7 @@ p {
 .pipeline-live-note {
   margin-left: auto;
   color: #7f879a;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .pipeline-layout {
@@ -6688,14 +6688,14 @@ p {
 
 .run-list-panel-head h2 {
   color: #2d3349;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
 .run-list-panel-head p {
   margin-top: 2px;
   color: #969daf;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .run-list-panel-head .icon-btn {
@@ -6720,7 +6720,7 @@ p {
   flex: 1;
   color: #858c9f;
   border-radius: 5px;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .run-filters button:hover {
@@ -6808,7 +6808,7 @@ p {
   overflow: hidden;
   flex: 1;
   color: #4a5168;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6816,7 +6816,7 @@ p {
 
 .run-list-top small {
   color: #a3a9b7;
-  font-size: 6.5px;
+  font-size: 11.5px;
   white-space: nowrap;
 }
 
@@ -6824,7 +6824,7 @@ p {
   margin-top: 2px;
   color: #979eaf;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 6.8px;
+  font-size: 11.5px;
 }
 
 .run-list-progress {
@@ -6853,7 +6853,7 @@ p {
   min-height: 80px;
   place-items: center;
   color: #a0a6b5;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .pipeline-detail {
@@ -6880,7 +6880,7 @@ p {
   gap: 7px;
   color: #969dae;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .pipeline-detail-meta-top .live-pill {
@@ -6890,7 +6890,7 @@ p {
 .pipeline-detail-head h2 {
   margin-top: 9px;
   color: #242a41;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.025em;
 }
@@ -6907,7 +6907,7 @@ p {
   align-items: center;
   gap: 4px;
   color: #8a91a4;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .pipeline-head-actions {
@@ -6927,12 +6927,12 @@ p {
   align-items: center;
   justify-content: space-between;
   color: #7a8296;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .pipeline-progress-label strong {
   color: #5c5dd3;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .pipeline-progress-track {
@@ -6998,14 +6998,14 @@ p {
 
 .card-section-head h2 {
   color: #2e344b;
-  font-size: 11.5px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
 .card-section-head p {
   margin-top: 3px;
   color: #989faf;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .stage-timeline {
@@ -7073,7 +7073,7 @@ p {
 
 .stage-timeline-copy strong {
   color: #4c5369;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -7082,7 +7082,7 @@ p {
   color: #8f96a8;
   border-radius: 4px;
   background: #f3f4f7;
-  font-size: 6.5px;
+  font-size: 11.5px;
 }
 
 .stage-status-success {
@@ -7103,7 +7103,7 @@ p {
 .stage-timeline-copy p {
   margin-top: 3px;
   color: #7f879a;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -7113,7 +7113,7 @@ p {
   gap: 3px;
   margin-top: 3px;
   color: #a3a9b8;
-  font-size: 6.8px;
+  font-size: 11.5px;
 }
 
 .stage-artifact-link {
@@ -7126,7 +7126,7 @@ p {
   border: 1px solid #e1e2fb;
   border-radius: 5px;
   background: #f7f7ff;
-  font-size: 7.5px;
+  font-size: 11.5px;
   font-weight: 500;
   transition: 0.16s ease;
 }
@@ -7176,7 +7176,7 @@ p {
 .delivery-artifact-copy strong {
   overflow: hidden;
   color: #363d53;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -7186,7 +7186,7 @@ p {
   display: -webkit-box;
   overflow: hidden;
   color: #8b93a5;
-  font-size: 7.2px;
+  font-size: 11.5px;
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -7256,7 +7256,7 @@ p {
 
 .run-info-list small {
   color: #9299aa;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .run-info-list strong {
@@ -7265,7 +7265,7 @@ p {
   gap: 3px;
   overflow: hidden;
   color: #555c72;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -7274,7 +7274,7 @@ p {
 .run-info-list .version-strong {
   color: #5556cc;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .run-info-list .run-path {
@@ -7299,12 +7299,12 @@ p {
   color: #49877b;
   border-radius: 4px;
   background: #eef9f6;
-  font-size: 6.5px;
+  font-size: 11.5px;
 }
 
 .report-pass-rate {
   color: #0f9f87;
-  font-size: 19px;
+  font-size: 21px;
   font-weight: 650;
   letter-spacing: -0.04em;
 }
@@ -7341,13 +7341,13 @@ p {
 
 .report-mini-stats small {
   color: #999fb0;
-  font-size: 6.5px;
+  font-size: 11.5px;
 }
 
 .report-mini-stats strong {
   margin-top: 1px;
   color: #4b5268;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -7362,7 +7362,7 @@ p {
   color: #5557c9;
   border-radius: 6px;
   background: #f2f2ff;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -7386,14 +7386,14 @@ p {
 
 .report-pending-card strong {
   color: #596076;
-  font-size: 9px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 .report-pending-card p {
   margin-top: 2px;
   color: #9aa1b1;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .terminal-card {
@@ -7413,7 +7413,7 @@ p {
   color: #898faa;
   border-bottom: 1px solid rgba(255, 255, 255, 0.055);
   background: #1b2036;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .terminal-head > span:first-child {
@@ -7452,7 +7452,7 @@ p {
   overflow-y: auto;
   color: #9ca3bd;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 7.5px;
+  font-size: 11.5px;
   line-height: 1.95;
 }
 
@@ -7468,7 +7468,7 @@ p {
   width: 30px;
   margin-right: 7px;
   color: #7f87c4;
-  font-size: 6.5px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -7522,13 +7522,13 @@ p {
 
 .report-summary-card small {
   color: #939aab;
-  font-size: 7.5px;
+  font-size: 11.5px;
 }
 
 .report-summary-card strong {
   margin-top: 1px;
   color: #363d54;
-  font-size: 17px;
+  font-size: 18.5px;
   font-weight: 650;
   letter-spacing: -0.03em;
   line-height: 1.2;
@@ -7537,7 +7537,7 @@ p {
 .report-summary-card > div > span {
   margin-top: 2px;
   color: #a0a6b5;
-  font-size: 6.8px;
+  font-size: 11.5px;
   white-space: nowrap;
 }
 
@@ -7569,23 +7569,23 @@ p {
   align-items: center;
   gap: 4px;
   color: #aeb3d8 !important;
-  font-size: 7px !important;
+  font-size: 11.5px !important;
 }
 
 .report-summary-hero strong {
   margin-top: 2px;
   color: #fff;
-  font-size: 25px;
+  font-size: 27.5px;
 }
 
 .report-summary-hero strong small {
   color: #bfc2e9;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .summary-change {
   color: #7dd9c8 !important;
-  font-size: 6.8px !important;
+  font-size: 11.5px !important;
 }
 
 .report-ring-small {
@@ -7609,7 +7609,7 @@ p {
 .report-ring-small span {
   position: relative;
   color: #e8e9f9;
-  font-size: 7px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -7650,7 +7650,7 @@ p {
 
 .report-id-cell strong {
   color: #42495f;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -7658,14 +7658,14 @@ p {
   margin-top: 1px;
   color: #9da3b2;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 6.8px;
+  font-size: 11.5px;
 }
 
 .case-counts {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 7.5px;
+  font-size: 11.5px;
   white-space: nowrap;
 }
 
@@ -7700,7 +7700,7 @@ p {
 
 .pass-rate-cell strong {
   color: #4b5268;
-  font-size: 7.5px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -7758,7 +7758,7 @@ p {
 .artifact-report-copy p {
   margin-top: 8px;
   color: #626a80;
-  font-size: 9px;
+  font-size: 12.5px;
   line-height: 1.65;
 }
 
@@ -7788,20 +7788,20 @@ p {
   border-radius: 6px;
   background: #f2f2fb;
   font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 7px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
 .artifact-report-section h3 {
   color: #333a51;
-  font-size: 9.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .artifact-report-section p {
   margin-top: 5px;
   color: #798196;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.7;
 }
 
@@ -7822,7 +7822,7 @@ p {
   align-items: center;
   gap: 4px;
   color: #7f879a;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .report-score-ring {
@@ -7852,18 +7852,18 @@ p {
 
 .report-score-ring strong {
   color: #30374e;
-  font-size: 17px;
+  font-size: 18.5px;
   font-weight: 650;
   letter-spacing: -0.04em;
 }
 
 .report-score-ring strong small {
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .report-score-ring span {
   color: #969dae;
-  font-size: 6.8px;
+  font-size: 11.5px;
 }
 
 .report-case-summary {
@@ -7883,12 +7883,12 @@ p {
 
 .report-case-summary small {
   color: #969dae;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .report-case-summary strong {
   color: #444b61;
-  font-size: 13px;
+  font-size: 15.5px;
   font-weight: 600;
 }
 
@@ -7902,7 +7902,7 @@ p {
   gap: 5px;
   margin-bottom: 9px;
   color: #41485e;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -7915,7 +7915,7 @@ p {
   color: #c35460;
   border-radius: 4px;
   background: #fff0f1;
-  font-size: 7px;
+  font-size: 11.5px;
 }
 
 .suite-list {
@@ -7939,7 +7939,7 @@ p {
 .suite-name {
   width: 115px;
   color: #51586e;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .suite-bar {
@@ -7960,7 +7960,7 @@ p {
 .suite-numbers {
   width: 62px;
   color: #8b92a5;
-  font-size: 7.5px;
+  font-size: 11.5px;
   text-align: right;
 }
 
@@ -7972,14 +7972,14 @@ p {
 .suite-duration {
   width: 48px;
   color: #9ba1b1;
-  font-size: 7px;
+  font-size: 11.5px;
   text-align: right;
 }
 
 .suite-result {
   width: 53px;
   color: #398f7f;
-  font-size: 7px;
+  font-size: 11.5px;
   text-align: right;
 }
 
@@ -8021,14 +8021,14 @@ p {
 
 .failed-case strong {
   color: #574c5b;
-  font-size: 8.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .failed-case p {
   margin-top: 2px;
   color: #9a7a80;
-  font-size: 7.5px;
+  font-size: 11.5px;
   line-height: 1.55;
 }
 
@@ -8040,100 +8040,100 @@ p {
   color: #2d8d7a;
   border-radius: 8px;
   background: #effaf7;
-  font-size: 8px;
+  font-size: 12px;
 }
 
 /* Readability pass: keep the interface dense without sacrificing legibility. */
 .badge {
   min-height: 22px;
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .section-heading h2 {
-  font-size: 14.5px;
+  font-size: 16px;
 }
 
 .section-heading p,
 .card-toolbar p,
 .card-section-head p {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .text-btn {
-  font-size: 10.5px;
+  font-size: 13.5px;
 }
 
 .metric-label {
-  font-size: 10.5px;
+  font-size: 13.5px;
 }
 
 .metric-bottom > span {
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .metric-trend {
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .active-meta-row span,
 .hero-progress-head > span {
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .hero-progress-head small {
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .pipeline-steps-compact .pipeline-step-copy strong {
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .active-delivery-footer strong,
 .hero-link,
 .version-label {
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .efficiency-summary span,
 .efficiency-list > div,
 .runner-online-row {
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 .efficiency-summary strong,
 .efficiency-list strong {
-  font-size: 10.5px;
+  font-size: 13.5px;
 }
 
 .repo-status-name strong {
-  font-size: 10.5px;
+  font-size: 13.5px;
 }
 
 .repo-status-name small,
 .repo-health,
 .repo-last-run small {
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .repo-version small,
 .repo-version strong {
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .attention-copy strong {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .attention-copy small {
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .data-table th {
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .data-table td {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .run-id-cell strong,
@@ -8142,7 +8142,7 @@ p {
 .account-cell strong,
 .work-item-title-cell strong,
 .report-id-cell strong {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .run-id-cell small,
@@ -8151,43 +8151,43 @@ p {
 .account-cell small,
 .work-item-title-cell small,
 .report-id-cell small {
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .stage-summary-cell,
 .muted-cell,
 .member-cell,
 .secret-cell {
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .version-chip {
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .repo-summary-strip small,
 .work-summary-item small,
 .report-summary-card small {
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .repo-summary-strip strong,
 .work-summary-item strong {
-  font-size: 15px;
+  font-size: 16.5px;
 }
 
 .filter-chips button,
 .work-tabs button {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .toolbar-search input,
 .compact-select {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .repo-card-title h2 {
-  font-size: 13px;
+  font-size: 15.5px;
 }
 
 .repo-url,
@@ -8205,7 +8205,7 @@ p {
 .field textarea,
 .form-note,
 .modal-header p {
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .repo-meta-grid small,
@@ -8221,12 +8221,12 @@ p {
 .import-preview-row strong,
 .credential-note p,
 .security-banner p {
-  font-size: 8.5px;
+  font-size: 12px;
 }
 
 .platform-card-head strong,
 .workspace-switcher strong {
-  font-size: 10.5px;
+  font-size: 13.5px;
 }
 
 .platform-add,
@@ -8256,7 +8256,7 @@ p {
 .detail-description p,
 .detail-grid strong,
 .detail-automation-note {
-  font-size: 9px;
+  font-size: 12.5px;
 }
 
 .run-list-top small,
@@ -8266,11 +8266,11 @@ p {
 .run-config-flags span,
 .report-mini-stats small,
 .report-link-btn {
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .card-section-head h2 {
-  font-size: 12.5px;
+  font-size: 15px;
 }
 
 .report-summary-hero > div:first-child {
@@ -8283,11 +8283,11 @@ p {
   display: block;
   margin-top: 3px;
   color: #7dd9c8 !important;
-  font-size: 8px !important;
+  font-size: 12px !important;
 }
 
 .summary-kicker {
-  font-size: 8px !important;
+  font-size: 12px !important;
 }
 
 /* Animation */
@@ -8617,7 +8617,7 @@ p {
   }
 
   .page-header h1 {
-    font-size: 24px;
+    font-size: 26.5px;
   }
 
   .metrics-grid {
@@ -8929,13 +8929,13 @@ p {
 
 .auth-brand strong {
   color: #fff;
-  font-size: 17px;
+  font-size: 18.5px;
   letter-spacing: 0.16em;
 }
 
 .auth-brand span {
   color: #aeb6d6;
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.1em;
 }
 
@@ -8955,7 +8955,7 @@ p {
 
 .auth-kicker {
   color: #9ea6ff;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.2em;
 }
@@ -8972,7 +8972,7 @@ p {
 .auth-brand-copy p {
   max-width: 480px;
   color: #aeb6d0;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.85;
 }
 
@@ -8983,7 +8983,7 @@ p {
   flex-wrap: wrap;
   gap: 18px;
   color: #bac2df;
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .auth-security-list span {
@@ -9031,14 +9031,14 @@ p {
 }
 
 .auth-card-head h2 {
-  font-size: 20px;
+  font-size: 22px;
   letter-spacing: -0.02em;
 }
 
 .auth-card-head p {
   margin-top: 3px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .auth-tabs {
@@ -9054,7 +9054,7 @@ p {
   padding: 8px;
   color: var(--muted);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
@@ -9095,7 +9095,7 @@ p {
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 13px;
+  font-size: 15.5px;
 }
 
 .auth-warning,
@@ -9105,7 +9105,7 @@ p {
   gap: 8px;
   padding: 10px 11px;
   border-radius: 9px;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
@@ -9130,7 +9130,7 @@ p {
 .auth-footnote {
   margin-top: 20px;
   color: var(--muted-light);
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.7;
   text-align: center;
 }
@@ -9143,7 +9143,7 @@ p {
   gap: 14px;
   color: var(--text-soft);
   background: #f6f7fb;
-  font-size: 12px;
+  font-size: 14.5px;
 }
 
 .auth-loading-orbit {
@@ -9170,7 +9170,7 @@ p {
   }
 
   .auth-brand-copy h1 {
-    font-size: 42px;
+    font-size: 46px;
   }
 
   .auth-security-list {
@@ -9190,6 +9190,6 @@ p {
   }
 
   .auth-brand-copy h1 {
-    font-size: 34px;
+    font-size: 37.5px;
   }
 }
