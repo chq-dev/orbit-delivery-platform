@@ -390,15 +390,14 @@ test('项目命令从 lua/tools/package.json 解析并覆盖上传地址', () =>
 
     assert.equal(plan.source, 'project')
     assert.deepEqual(plan.scopes, ['lua'])
-    assert.equal(plan.buildCommand, 'cd lua/tools && yarn tar:ac')
+    assert.equal(plan.buildCommand, '(cd lua/tools && yarn tar:ac)')
     assert.equal(
       plan.uploadCommand,
-      'cd lua/tools && node scripts/update.js --https --product=AC',
+      'cd lua/tools && yarn --silent myac --ip "$DEVICE_IP" --port "$DEVICE_PORT" --https',
     )
     assert.deepEqual(plan.env, {
       DEVICE_IP: '192.168.10.20',
       DEVICE_PORT: '8443',
-      DEVICE_PASSWORD: 'sme123..',
     })
 
     const accountPlan = resolveLocalProjectBuildCommands({
@@ -409,6 +408,11 @@ test('项目命令从 lua/tools/package.json 解析并覆盖上传地址', () =>
       deviceUsername: 'orbit-admin',
       devicePassword: 'account-secret',
     })
+    assert.equal(
+      accountPlan.uploadCommand,
+      'cd lua/tools && yarn --silent myac --ip "$DEVICE_IP" --port "$DEVICE_PORT" --username "$DEVICE_USERNAME" --password "$DEVICE_PASSWORD" --https',
+    )
+    assert.doesNotMatch(accountPlan.uploadCommand, /account-secret/)
     assert.equal(accountPlan.env.DEVICE_USERNAME, 'orbit-admin')
     assert.equal(accountPlan.env.DEVICE_PASSWORD, 'account-secret')
   } finally {
@@ -460,11 +464,121 @@ test('检测到 Web 改动时只执行 web 构建和对应 Web 上传脚本', ()
     })
 
     assert.deepEqual(plan.scopes, ['web'])
-    assert.equal(plan.buildCommand, 'cd web && yarn build')
+    assert.equal(plan.buildCommand, '(cd web && yarn build)')
     assert.equal(
       plan.uploadCommand,
-      'cd lua/tools && node scripts/update.js --https --type=WEB --file=../../AC.gz',
+      'cd lua/tools && yarn --silent myacweb --ip "$DEVICE_IP" --port "$DEVICE_PORT" --https',
     )
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('同时构建 Web 与 Lua 时每个子项目使用独立工作目录', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'orbit-project-mixed-commands-'))
+  try {
+    mkdirSync(join(directory, 'web'), { recursive: true })
+    mkdirSync(join(directory, 'lua', 'tools'), { recursive: true })
+    writeFileSync(
+      join(directory, 'web', 'package.json'),
+      JSON.stringify({ scripts: { build: 'vite build' } }),
+    )
+    writeFileSync(
+      join(directory, 'lua', 'tools', 'package.json'),
+      JSON.stringify({
+        scripts: {
+          'tar:ac': 'node scripts/pack.js --product=AC',
+          myac: 'node scripts/update.js --product=AC',
+          myacweb: 'node scripts/update.js --type=WEB --file=../../AC.gz',
+        },
+      }),
+    )
+
+    const plan = resolveLocalProjectBuildCommands({
+      localPath: directory,
+      deviceType: 'AC',
+      uploadMethod: 'https',
+      deviceAddress: '10.52.41.20:4443',
+    })
+
+    assert.deepEqual(plan.scopes, ['web', 'lua'])
+    assert.equal(
+      plan.buildCommand,
+      '(cd web && yarn build) && (cd lua/tools && yarn tar:ac)',
+    )
+    assert.equal(
+      plan.uploadCommand,
+      'cd lua/tools && yarn --silent myacweb --ip "$DEVICE_IP" --port "$DEVICE_PORT" --https && yarn --silent myac --ip "$DEVICE_IP" --port "$DEVICE_PORT" --https',
+    )
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('本地编译执行器直接调用 yarn 上传脚本并追加设备参数', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'orbit-yarn-upload-'))
+  try {
+    mkdirSync(join(directory, 'lua', 'tools'), { recursive: true })
+    writeFileSync(
+      join(directory, 'lua', 'tools', 'package.json'),
+      JSON.stringify({
+        scripts: {
+          'tar:ac': 'node build.js',
+          myac: 'node upload.js --ip 10.0.0.1 --port 1 --username old --password old',
+        },
+      }),
+    )
+    writeFileSync(
+      join(directory, 'lua', 'tools', 'build.js'),
+      "require('node:fs').writeFileSync('built.txt', 'ok')\n",
+    )
+    writeFileSync(
+      join(directory, 'lua', 'tools', 'upload.js'),
+      "require('node:fs').writeFileSync('../../upload-args.json', JSON.stringify(process.argv.slice(2)))\n",
+    )
+
+    const result = await executeLocalProjectBuild(
+      {
+        repoId: 'repo-yarn',
+        localPath: directory,
+        deviceType: 'AC',
+        uploadMethod: 'https',
+        deviceAddress: 'https://192.168.10.20:8443',
+        deviceSpec: {
+          accountId: 'device-account',
+          username: 'orbit-admin',
+          password: 'account-secret',
+        },
+      },
+      { buildTimeoutMs: 10_000, uploadTimeoutMs: 10_000 },
+    )
+
+    assert.equal(result.ok, true)
+    assert.equal(result.build.command, '(cd lua/tools && yarn tar:ac)')
+    assert.equal(
+      result.upload?.command,
+      'cd lua/tools && yarn --silent myac --ip "$DEVICE_IP" --port "$DEVICE_PORT" --username "$DEVICE_USERNAME" --password "$DEVICE_PASSWORD" --https',
+    )
+    assert.doesNotMatch(result.upload?.command ?? '', /account-secret/)
+    assert.deepEqual(JSON.parse(readFileSync(join(directory, 'upload-args.json'), 'utf8')), [
+      '--ip',
+      '10.0.0.1',
+      '--port',
+      '1',
+      '--username',
+      'old',
+      '--password',
+      'old',
+      '--ip',
+      '192.168.10.20',
+      '--port',
+      '8443',
+      '--username',
+      'orbit-admin',
+      '--password',
+      'account-secret',
+      '--https',
+    ])
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }

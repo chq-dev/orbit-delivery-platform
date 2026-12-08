@@ -100,7 +100,7 @@ TRUST_PROXY=true REQUIRE_HTTPS=true npm run start:server
   本地模式需配置远端设备地址（如 `10.52.41.20:4443`）和设备账号（用户名/密码在账号中心加密保存），命令留空时会从
   `web/package.json` 读取 `build`，从 `lua/tools/package.json` 读取 `tar:ac`/`tar:ap`/`tar:switch`
   和 `myac`/`myap`/`mysw`（Web 使用 `myacweb`/`myapweb`/`myswweb`）；项目脚本提供端口和产物路径，
-  平台用配置地址与设备账号覆盖上传目标和凭据。
+  平台直接调用这些 Yarn 脚本，并在命令末尾追加所选设备类型对应的 IP、端口、用户名和密码参数，覆盖脚本中的默认值。
   本地目录优先使用所选执行客户端的仓库路径映射，未配置映射时回退平台仓库路径。设备目标支持 `AC`、`AP`、
   `SWITCH` 类型；需要完全自定义命令时仍可填写编译/上传指令覆盖。
 - `LOCAL_BUILD_TIMEOUT_MS` 控制本地编译超时，默认 1800000 毫秒；`DEVICE_UPLOAD_TIMEOUT_MS`
@@ -621,7 +621,8 @@ Codex 退出后由 runner 检查非 Markdown 代码变更、设计报告和集�
 该 skill 强制使用本地命令/API、工作区文件或本地导入队列，并要求在 `web/` 或 `lua/` 下遵守最近的 `AGENTS.md`。
 本地编译上传优先直接执行项目原生命令：Web 读取 `web/package.json` 的构建脚本，Lua 读取
 `lua/tools/package.json` 的 `tar:*` 与 `my*` 脚本；远端设备地址使用仓库配置，用户名和密码使用账号中心中
-平台为“设备”的加密账号，仅在下发给已授权本机代理时解密。平台只在测试验收通过后推送配置分支，生产设备升级等其他外部写入会先请求确认。
+平台为“设备”的加密账号，仅在下发给已授权本机代理时解密；自动上传直接调用 `yarn myac`/`yarn myacweb`
+等项目脚本，并把配置值追加为脚本参数。平台只在测试验收通过后推送配置分支，生产设备升级等其他外部写入会先请求确认。
 
 ### 组织级 coding-skills
 

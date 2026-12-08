@@ -86,9 +86,11 @@ For the SME checkout, inspect the actual manifests rather than assuming names:
 - `lua/tools/package.json`: use `tar:ac`, `tar:ap` or `tar:switch` for Lua packaging.
   Use `myac`, `myap` or `mysw` for Lua upload, and `myacweb`, `myapweb` or
   `myswweb` for Web upload.
-- `lua/tools/scripts/update.js` also supports `DEVICE_IP`, `DEVICE_PORT`,
-  `DEVICE_PASSWORD` and `DEVICE_AUTH`; prefer those environment variables when the
-  configured address differs from a script default.
+- Invoke the project's Yarn upload script directly. Append `--ip`, `--port`,
+  `--username` and `--password` after the script name so the configured Orbit
+  values override any defaults hard-coded in `package.json`. Pass credentials
+  through `DEVICE_*` environment variable expansion rather than literal command
+  text, and use Yarn's silent mode so the expanded password is not echoed.
 
 Run build first, then upload. Capture the real command, exit code and useful output.
 Record a successful build/upload only from successful process exits; never fabricate

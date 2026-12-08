@@ -77,22 +77,6 @@ function selectedScopes(
   return scopes
 }
 
-function stripOption(
-  command: string,
-  name: string,
-): { command: string; value?: string } {
-  const pattern = new RegExp(
-    `(?:^|\\s)--${name}(?:=(?:"([^"]*)"|'([^']*)'|(\\S+))|\\s+(?:"([^"]*)"|'([^']*)'|(\\S+)))`,
-  )
-  const match = command.match(pattern)
-  if (!match) return { command }
-  const value = match.slice(1).find((entry) => entry !== undefined)
-  return {
-    command: command.replace(pattern, ' ').replace(/\s+/g, ' ').trim(),
-    value,
-  }
-}
-
 function addressTarget(address: string): { ip: string; port: string } {
   const url = new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`)
   return {
@@ -107,40 +91,27 @@ function projectUploadScript(
   address: { ip: string; port: string },
   credentials?: { username?: string; password?: string },
 ): UploadScriptPlan {
-  if (!script) throw new Error(`项目未提供上传脚本 ${scriptName}`)
-  if (!/^node\s+scripts\/update\.js(?:\s|$)/.test(script.trim())) {
-    throw new Error(`项目上传脚本 ${scriptName} 不是受支持的 update.js 命令`)
+  if (!script) throw new Error(`项目未提供上传脚本 lua/tools:${scriptName}`)
+
+  // Keep invoking the project-owned Yarn script, but append Orbit's selected
+  // target after its defaults so the final CLI value wins in update.js.
+  const args = ['--ip', '"$DEVICE_IP"']
+  const env: Record<string, string> = { DEVICE_IP: address.ip }
+  if (address.port) {
+    args.push('--port', '"$DEVICE_PORT"')
+    env.DEVICE_PORT = address.port
   }
-  let command = script.trim()
-  const ip = stripOption(command, 'ip')
-  command = ip.command
-  const port = stripOption(command, 'port')
-  command = port.command
-  const password = stripOption(command, 'password')
-  command = password.command
-  const auth = stripOption(command, 'auth')
-  command = auth.command
-  const username = stripOption(command, 'username')
-  command = username.command
-  const devicePassword = credentials?.password || password.value
-  const deviceUsername = credentials?.username || username.value
-  if (
-    !devicePassword &&
-    !auth.value &&
-    !process.env.DEVICE_PASSWORD &&
-    !process.env.DEVICE_AUTH
-  ) {
-    throw new Error(`项目上传脚本 ${scriptName} 未提供设备凭据`)
+  if (credentials?.username) {
+    args.push('--username', '"$DEVICE_USERNAME"')
+    env.DEVICE_USERNAME = credentials.username
   }
-  const env: Record<string, string> = {
-    DEVICE_IP: address.ip,
-    DEVICE_PORT: address.port || port.value || '8080',
+  if (credentials?.password) {
+    args.push('--password', '"$DEVICE_PASSWORD"')
+    env.DEVICE_PASSWORD = credentials.password
   }
-  if (devicePassword) env.DEVICE_PASSWORD = devicePassword
-  if (auth.value) env.DEVICE_AUTH = auth.value
-  if (deviceUsername) env.DEVICE_USERNAME = deviceUsername
+  args.push('--https')
   return {
-    command,
+    command: `yarn --silent ${scriptName} ${args.join(' ')}`,
     env,
   }
 }
@@ -208,10 +179,10 @@ export function resolveLocalProjectBuildCommands(input: {
   if (scopes.includes('web')) {
     if (!webScripts?.build)
       throw new Error('web/package.json 未提供 build 脚本')
-    buildParts.push('cd web && yarn build')
+    buildParts.push('(cd web && yarn build)')
     const upload = projectUploadScript(
       luaScripts?.[product.webUpload],
-      `lua/tools:${product.webUpload}`,
+      product.webUpload,
       address,
       input.deviceUsername || input.devicePassword
         ? { username: input.deviceUsername, password: input.devicePassword }
@@ -224,10 +195,10 @@ export function resolveLocalProjectBuildCommands(input: {
     if (!luaScripts?.[product.build]) {
       throw new Error(`lua/tools/package.json 未提供 ${product.build} 脚本`)
     }
-    buildParts.push(`cd lua/tools && yarn ${product.build}`)
+    buildParts.push(`(cd lua/tools && yarn ${product.build})`)
     const upload = projectUploadScript(
       luaScripts[product.luaUpload],
-      `lua/tools:${product.luaUpload}`,
+      product.luaUpload,
       address,
       input.deviceUsername || input.devicePassword
         ? { username: input.deviceUsername, password: input.devicePassword }

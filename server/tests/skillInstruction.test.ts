@@ -47,7 +47,7 @@ test('交付提示词包含工作项配置的设计稿或设计说明', () => {
   assert.match(instruction, /No local command override is configured/)
   assert.match(instruction, /web\/package\.json for build\/build:web/)
   assert.match(instruction, /lua\/tools\/package\.json for tar:ac\|tar:ap\|tar:switch/)
-  assert.match(instruction, /account supplies the username and password/)
+  assert.match(instruction, /selected device account remains the credential source/)
 })
 
 test('交付提示词包含需求拆解与截图附件路径', () => {

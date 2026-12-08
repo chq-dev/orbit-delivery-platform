@@ -453,7 +453,7 @@ export function BuildDialog({
                 </div>
                 <div>
                   <small>上传指令</small>
-                  <code>{repository?.deviceUploadCommand || '自动执行项目 myac / myap / mysw 上传脚本'}</code>
+                  <code>{repository?.deviceUploadCommand || '自动调用项目 yarn myac / myap / mysw 并追加设备参数'}</code>
                 </div>
               </div>
 

@@ -825,7 +825,7 @@ export function Repositories({
           </Field>
           <Field
             label="设备上传指令（可选）"
-            hint="留空时自动执行 lua/tools/package.json 的 myac / myap / mysw 或 myacweb / myapweb / myswweb，并将设备地址覆盖为上方配置值"
+            hint="留空时直接调用 lua/tools/package.json 的 myac / myap / mysw 或 myacweb / myapweb / myswweb，并在命令末尾追加设备 IP、端口和所选账号参数"
           >
             <textarea
               rows={3}
