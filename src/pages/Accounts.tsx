@@ -19,7 +19,6 @@ import {
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { BuildDialog } from '../components/BuildDialog'
-import { FeishuIntegrationCard } from '../components/FeishuIntegrationCard'
 import { FeishuLiveSyncCard } from '../components/FeishuLiveSyncCard'
 import { platformMeta } from '../appConfig'
 import { useData } from '../store'
@@ -275,8 +274,6 @@ export function Accounts() {
           <CheckCircle2 size={14} /> 加密存储已启用
         </span>
       </div>
-
-      <FeishuIntegrationCard />
 
       <FeishuLiveSyncCard />
 
