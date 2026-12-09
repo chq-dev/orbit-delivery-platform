@@ -598,8 +598,9 @@ export function reconcileFeishuWorkItems(
   activeExternalIds: string[],
   now = nowIso(),
   ownerUserId?: string,
+  allowEmpty = false,
 ): FeishuReconcileResult {
-  if (activeExternalIds.length === 0) {
+  if (activeExternalIds.length === 0 && !allowEmpty) {
     throw unprocessable('完整同步未返回活动工作项，已跳过删除对账')
   }
 

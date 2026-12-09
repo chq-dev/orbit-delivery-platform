@@ -360,6 +360,11 @@ export interface FeishuClientAgentHealth {
     authenticated: boolean
     reason?: string
     host?: string
+    currentUser?: {
+      userKey: string
+      name: string
+      email?: string
+    }
   }
   running: boolean
   lastRun: {

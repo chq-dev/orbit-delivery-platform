@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   collectWorkItemFilterValues,
   filterWorkItems,
+  filterWorkItemsForFeishuUser,
   hasActiveWorkItemFilters,
   splitWorkItemValues,
   type WorkItemFilters,
@@ -76,6 +77,25 @@ test('项目线、飞书状态和负责人按飞书多值字段过滤', () => {
   assert.deepEqual(
     filterWorkItems(items, { ...baseFilters, search: 'eweb' }).map((item) => item.id),
     ['REQ-1'],
+  )
+})
+
+test('飞书来源工作项只保留绑定账号负责的记录', () => {
+  assert.deepEqual(
+    filterWorkItemsForFeishuUser(items, { name: '刘清' }).map((item) => item.id),
+    ['REQ-1', 'BUG-1'],
+  )
+  assert.deepEqual(
+    filterWorkItemsForFeishuUser(items, { name: '林维城' }).map((item) => item.id),
+    ['BUG-1'],
+  )
+  assert.deepEqual(
+    filterWorkItemsForFeishuUser(items, { name: '未绑定成员' }).map((item) => item.id),
+    [],
+  )
+  assert.deepEqual(
+    filterWorkItemsForFeishuUser(items).map((item) => item.id),
+    [],
   )
 })
 

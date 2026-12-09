@@ -21,6 +21,7 @@ export interface FeishuIngestInput {
   items: unknown
   reconcile?: unknown
   activeExternalIds?: unknown
+  allowEmptyReconcile?: unknown
 }
 
 export interface FeishuIngestResult {
@@ -99,7 +100,7 @@ export function ingestFeishuWorkItems(
     activeExternalIds = input.activeExternalIds.map((externalId) =>
       requiredText(externalId, '活动工作项编号', { max: 200 }),
     )
-    if (activeExternalIds.length === 0) {
+    if (activeExternalIds.length === 0 && input.allowEmptyReconcile !== true) {
       throw unprocessable('完整同步未返回活动工作项，已跳过删除对账')
     }
   }
@@ -142,7 +143,13 @@ export function ingestFeishuWorkItems(
 
     const upserted = upsertFeishuWorkItems(db, repoId, items)
     const reconciled = reconcile
-      ? reconcileFeishuWorkItems(db, activeExternalIds, now, ownerUserId)
+      ? reconcileFeishuWorkItems(
+          db,
+          activeExternalIds,
+          now,
+          ownerUserId,
+          input.allowEmptyReconcile === true,
+        )
       : { archived: 0, inboxRemoved: 0 }
     const message = `已接收外部飞书同步 ${items.length} 条工作项，新增 ${upserted.created} 条、更新 ${upserted.updated} 条${
       reconciled.archived > 0 ? `，归档 ${reconciled.archived} 条飞书已删除项` : ''

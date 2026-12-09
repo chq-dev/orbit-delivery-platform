@@ -36,6 +36,7 @@ export interface MeegleSyncConfig {
   defectProjectField?: string
   defaultOwner: string
   since?: string
+  onlyAssignedToCurrentUser?: boolean
   fetchDescriptions?: boolean
   retryAttempts?: number
   retryDelayMs?: number
@@ -380,6 +381,7 @@ function buildMql(
   typeKey: string,
   since: string | undefined,
   projectField: string,
+  onlyAssignedToCurrentUser: boolean,
 ): string {
   const fields = [
     '`work_item_id`',
@@ -392,6 +394,9 @@ function buildMql(
   ]
   if (projectField) fields.push(`\`${projectField}\``)
   const conditions = ['`archiving_date` IS NULL']
+  if (onlyAssignedToCurrentUser) {
+    conditions.push('array_contains(`current_status_operator`, current_login_user())')
+  }
   if (since) conditions.push(`\`updated_at\` >= '${since}'`)
   const where = ` WHERE ${conditions.join(' AND ')}`
   return `SELECT ${fields.join(', ')} FROM \`${projectKey}\`.\`${typeKey}\`${where} ORDER BY \`updated_at\` DESC`
@@ -537,7 +542,13 @@ async function queryFirstPage(
       '--project-key',
       config.projectKey,
       '--mql',
-      buildMql(config.projectKey, typeKey, since, projectField),
+      buildMql(
+        config.projectKey,
+        typeKey,
+        since,
+        projectField,
+        config.onlyAssignedToCurrentUser === true,
+      ),
     ],
     runner,
   )

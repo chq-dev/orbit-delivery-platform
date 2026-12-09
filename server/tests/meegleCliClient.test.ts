@@ -37,6 +37,10 @@ test('Meegle CLI 客户端按 story/issue 拉取工作项并补充描述', async
       if (mql.includes('`story`')) {
         assert.match(mql, /FROM `rjcloud`\.`story`/)
         assert.match(mql, /`archiving_date` IS NULL/)
+        assert.match(
+          mql,
+          /array_contains\(`current_status_operator`, current_login_user\(\)\)/,
+        )
         assert.match(mql, /`field_c7834f`/)
         return result({
           session_id: 'story-session',
@@ -108,7 +112,10 @@ test('Meegle CLI 客户端按 story/issue 拉取工作项并补充描述', async
   }
 
   await assertMeegleAuthenticated(config, runner)
-  const output = await fetchMeegleWorkItems(config, runner)
+  const output = await fetchMeegleWorkItems(
+    { ...config, onlyAssignedToCurrentUser: true },
+    runner,
+  )
 
   assert.equal(output.fetched, 3)
   assert.equal(output.skipped, 0)

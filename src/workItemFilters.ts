@@ -12,9 +12,36 @@ export interface WorkItemFilters {
   search: string
 }
 
+export interface LinkedFeishuUser {
+  userKey?: string
+  name?: string
+  email?: string
+}
+
 export function splitWorkItemValues(value?: string): string[] {
   if (!value) return []
   return [...new Set(value.split(/[,，]/).map((entry) => entry.trim()).filter(Boolean))]
+}
+
+export function workItemBelongsToFeishuUser(
+  item: WorkItem,
+  user?: LinkedFeishuUser,
+): boolean {
+  if (item.source !== 'feishu') return true
+  if (!user) return false
+  const identities = [user.userKey, user.name, user.email]
+    .map((value) => value?.trim())
+    .filter((value): value is string => Boolean(value))
+  if (identities.length === 0) return false
+  const owners = splitWorkItemValues(item.owner)
+  return owners.some((owner) => identities.includes(owner))
+}
+
+export function filterWorkItemsForFeishuUser(
+  items: WorkItem[],
+  user?: LinkedFeishuUser,
+): WorkItem[] {
+  return items.filter((item) => workItemBelongsToFeishuUser(item, user))
 }
 
 export function collectWorkItemFilterValues(

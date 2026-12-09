@@ -263,6 +263,7 @@ function mapWorkItem(
     'severity',
   ])
   const owner = findValue(raw, fields, [
+    'current_status_operator',
     'owner',
     'assignee',
     'assignee_key',

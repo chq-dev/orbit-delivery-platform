@@ -295,6 +295,37 @@ test('完整同步对账会归档飞书已删除项，并在重新出现时恢�
   db.close()
 })
 
+test('绑定账号没有工作项时可显式清空旧的全量飞书数据', () => {
+  const { db, repository } = setup()
+  ingestFeishuWorkItems(db, {
+    projectKey: 'rjcloud',
+    repoId: repository.id,
+    items: [
+      {
+        externalId: 'rjcloud:story:501',
+        type: 'requirement',
+        title: '其他成员的需求',
+        description: '不应出现在当前绑定账号中',
+        priority: '中',
+        owner: 'Bob',
+        updatedAt: '2026-10-29T01:00:00.000Z',
+      },
+    ],
+  })
+
+  const result = ingestFeishuWorkItems(db, {
+    projectKey: 'rjcloud',
+    repoId: repository.id,
+    items: [],
+    reconcile: true,
+    activeExternalIds: [],
+    allowEmptyReconcile: true,
+  })
+  assert.equal(result.archived, 1)
+  assert.equal(listWorkItems(db).length, 0)
+  db.close()
+})
+
 test('外部同步拒绝非法工作项类型', () => {
   const { db, repository } = setup()
   assert.throws(

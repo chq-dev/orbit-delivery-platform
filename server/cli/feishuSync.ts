@@ -85,6 +85,7 @@ function syncConfig(state: SyncState): MeegleSyncConfig {
     defectProjectField: textEnv('FEISHU_DEFECT_PROJECT_FIELD', 'field_e1d325'),
     defaultOwner: textEnv('FEISHU_DEFAULT_OWNER', '飞书同步'),
     since,
+    onlyAssignedToCurrentUser: booleanEnv('FEISHU_SYNC_ONLY_ASSIGNED', true),
     fetchDescriptions: booleanEnv('FEISHU_SYNC_FETCH_DESCRIPTIONS', true),
     retryAttempts: positiveIntegerEnv('MEEGLE_RETRY_ATTEMPTS', 3),
     retryDelayMs: positiveIntegerEnv('MEEGLE_RETRY_DELAY_MS', 1_500),
@@ -180,6 +181,7 @@ interface PlatformIngestPayload {
   items: SyncedFeishuWorkItem[]
   reconcile?: true
   activeExternalIds?: string[]
+  allowEmptyReconcile?: true
 }
 
 async function postIngest(payload: PlatformIngestPayload): Promise<PlatformIngestResult> {
@@ -232,8 +234,7 @@ async function runOnce(): Promise<SyncSummary> {
     !snapshotOnly() &&
     fullSync &&
     fetched.complete &&
-    fetched.skipped === 0 &&
-    fetched.items.length > 0
+    fetched.skipped === 0
 
   if (repoId) {
     for (const batch of chunks(fetched.items, 20)) {
@@ -254,6 +255,7 @@ async function runOnce(): Promise<SyncSummary> {
         items: [],
         reconcile: true,
         activeExternalIds: fetched.items.map((item) => item.externalId),
+        allowEmptyReconcile: true,
       })
       archived = result.archived ?? 0
       skipped += result.skipped

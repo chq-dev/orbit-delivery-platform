@@ -48,7 +48,9 @@ import type { FeishuLoginChallenge, PageKey, WorkItem, WorkItemStatus, WorkItemT
 import {
   collectWorkItemFilterValues,
   filterWorkItems,
+  filterWorkItemsForFeishuUser,
   hasActiveWorkItemFilters,
+  type LinkedFeishuUser,
   type WorkItemFilters,
 } from '../workItemFilters'
 
@@ -79,6 +81,18 @@ export function WorkItems({
     refreshWorkItems,
   } = useData()
   const { openDeliveryDialog } = useDeliveryUi()
+  const linkedFeishuUser: LinkedFeishuUser | undefined =
+    feishuAgent.health?.meegle.currentUser ??
+    (feishuIntegration.userKey ? { userKey: feishuIntegration.userKey } : undefined)
+  const scopedWorkItems = useMemo(
+    () => filterWorkItemsForFeishuUser(workItems, linkedFeishuUser),
+    [
+      workItems,
+      linkedFeishuUser?.email,
+      linkedFeishuUser?.name,
+      linkedFeishuUser?.userKey,
+    ],
+  )
   const [tab, setTab] = useState<TabKey>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [feishuStatusFilter, setFeishuStatusFilter] = useState('')
@@ -102,26 +116,28 @@ export function WorkItems({
 
   const counts = useMemo(
     () => ({
-      all: workItems.length,
-      requirement: workItems.filter((item) => item.type === 'requirement').length,
-      defect: workItems.filter((item) => item.type === 'defect').length,
-      open: workItems.filter((item) => item.status === '待处理' || item.status === '进行中').length,
-      inProgress: workItems.filter((item) => item.status === '进行中').length,
-      delivered: workItems.filter((item) => item.status === '已交付').length,
-      closedDefects: workItems.filter(
+      all: scopedWorkItems.length,
+      requirement: scopedWorkItems.filter((item) => item.type === 'requirement').length,
+      defect: scopedWorkItems.filter((item) => item.type === 'defect').length,
+      open: scopedWorkItems.filter(
+        (item) => item.status === '待处理' || item.status === '进行中',
+      ).length,
+      inProgress: scopedWorkItems.filter((item) => item.status === '进行中').length,
+      delivered: scopedWorkItems.filter((item) => item.status === '已交付').length,
+      closedDefects: scopedWorkItems.filter(
         (item) => item.type === 'defect' && item.status === '已关闭',
       ).length,
     }),
-    [workItems],
+    [scopedWorkItems],
   )
 
   const filterOptions = useMemo(
     () => ({
-      feishuStatuses: collectWorkItemFilterValues(workItems, 'feishuStatus'),
-      projectLines: collectWorkItemFilterValues(workItems, 'projectLine'),
-      owners: collectWorkItemFilterValues(workItems, 'owner'),
+      feishuStatuses: collectWorkItemFilterValues(scopedWorkItems, 'feishuStatus'),
+      projectLines: collectWorkItemFilterValues(scopedWorkItems, 'projectLine'),
+      owners: collectWorkItemFilterValues(scopedWorkItems, 'owner'),
     }),
-    [workItems],
+    [scopedWorkItems],
   )
   const filters = useMemo<WorkItemFilters>(
     () => ({
@@ -134,7 +150,10 @@ export function WorkItems({
     }),
     [feishuStatusFilter, ownerFilter, projectLineFilter, search, statusFilter, tab],
   )
-  const filtered = useMemo(() => filterWorkItems(workItems, filters), [filters, workItems])
+  const filtered = useMemo(
+    () => filterWorkItems(scopedWorkItems, filters),
+    [filters, scopedWorkItems],
+  )
   const hasActiveFilters = hasActiveWorkItemFilters(filters)
 
   const pageCount = getPageCount(filtered.length, pageSize)
@@ -208,11 +227,11 @@ export function WorkItems({
     Boolean(feishuAgent.health?.config.configured) &&
     Boolean(feishuAgent.health?.meegle.authenticated)
   const frontendFeishuSync = feishuSnapshot.configured
-  const backendFeishuCount = workItems.filter(
+  const backendFeishuCount = scopedWorkItems.filter(
     (item) => item.source === 'feishu' && !item.frontendOnly,
   ).length
   const ruijieAccounts = accounts.filter((account) => account.platform === 'ruijie')
-  const ruijieBugCount = workItems.filter((item) => item.source === 'ruijie').length
+  const ruijieBugCount = scopedWorkItems.filter((item) => item.source === 'ruijie').length
 
   const openFeishuSync = async (type: WorkItemType) => {
     setImportMode(type)
@@ -323,7 +342,12 @@ export function WorkItems({
             <ClipboardList size={13} /> WORK ITEMS
           </span>
           <h1>需求与缺陷</h1>
-          <p>录入需求或修订缺陷，关联代码仓库后即可自动设计、编码、集成验证、提交、编译与测试。</p>
+          <p>
+            {linkedFeishuUser?.name
+              ? `仅展示飞书账号 ${linkedFeishuUser.name} 负责的需求与缺陷。`
+              : '飞书来源工作项只会展示当前绑定账号负责的数据。'}
+            关联代码仓库后即可自动设计、编码、集成验证、提交、编译与测试。
+          </p>
         </div>
         <div className="page-header-actions">
           <button className="btn btn-secondary" onClick={() => openCreate('defect')}>
@@ -365,7 +389,7 @@ export function WorkItems({
             <strong>rjcloud 飞书项目</strong>
             <small>
               {backendFeishuCount > 0
-                ? `平台已加载 ${backendFeishuCount} 条飞书工作项`
+                ? `平台已加载 ${backendFeishuCount} 条飞书工作项${linkedFeishuUser?.name ? ` · 当前账号 ${linkedFeishuUser.name}` : ''}`
                 : frontendFeishuSync
                 ? feishuSnapshot.loading
                   ? '正在读取前端同步快照…'
@@ -604,19 +628,21 @@ export function WorkItems({
         {filtered.length === 0 && (
           <div className="empty-state table-empty">
             <h3>
-              {workItemsLoading && workItems.length === 0
+              {workItemsLoading && scopedWorkItems.length === 0
                 ? '正在加载工作项…'
-                : workItems.length === 0
-                  ? '尚未同步到工作项'
+                : scopedWorkItems.length === 0
+                  ? '当前飞书账号暂无相关工作项'
                   : '没有匹配的工作项'}
             </h3>
             <p>
               {workItemsError
                 ? `工作项加载失败：${workItemsError}`
-                : workItemsLoading && workItems.length === 0
+                : workItemsLoading && scopedWorkItems.length === 0
                   ? '列表数据较大，正在后台加载，页面其他区域可以继续使用。'
-                  : workItems.length === 0
-                ? '请确认前端快照地址可访问，或在能访问飞书的机器上运行 npm run sync:feishu；快照更新后列表会自动刷新。'
+                  : scopedWorkItems.length === 0
+                ? linkedFeishuUser?.name
+                  ? `当前绑定飞书账号 ${linkedFeishuUser.name} 没有负责中的需求或缺陷；完成其他账号授权后可切换数据范围。`
+                  : '请确认本机飞书代理已授权，并运行一次飞书同步；同步完成后只会展示当前账号负责的数据。'
                 : '调整筛选条件，或创建一个新的需求 / 缺陷。'}
             </p>
             {workItemsError && (
@@ -629,7 +655,7 @@ export function WorkItems({
         <div className="table-footer">
           <div className="table-footer-meta">
             <span>
-              显示 {filtered.length === 0 ? '0' : `${rangeStart}-${rangeEnd}`} / {filtered.length} 个匹配项，共 {workItems.length} 个工作项
+              显示 {filtered.length === 0 ? '0' : `${rangeStart}-${rangeEnd}`} / {filtered.length} 个匹配项，共 {scopedWorkItems.length} 个工作项
             </span>
             <label className="page-size-control">
               每页

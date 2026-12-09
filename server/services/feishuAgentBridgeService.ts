@@ -94,6 +94,11 @@ export interface FeishuAgentHealth {
     authenticated: boolean
     reason?: string
     host?: string
+    currentUser?: {
+      userKey: string
+      name: string
+      email?: string
+    }
   }
   running: boolean
   lastRun: {
@@ -398,6 +403,17 @@ export function sanitizeFeishuAgentHealth(value: unknown): FeishuAgentHealth {
       authenticated: boolean(meegle.authenticated),
       reason: optionalText(meegle.reason),
       host: optionalText(meegle.host, 500),
+      ...(isRecord(meegle.currentUser) &&
+      (optionalText(meegle.currentUser.userKey, 200) ||
+        optionalText(meegle.currentUser.name, 200))
+        ? {
+            currentUser: {
+              userKey: optionalText(meegle.currentUser.userKey, 200) ?? '',
+              name: optionalText(meegle.currentUser.name, 200) ?? '',
+              email: optionalText(meegle.currentUser.email, 320),
+            },
+          }
+        : {}),
     },
     running: boolean(value.running),
     lastRun: lastRun(value.lastRun),

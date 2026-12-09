@@ -18,6 +18,7 @@ import { useState, type ReactNode } from 'react'
 import { useAuth } from '../auth'
 import { useData } from '../store'
 import type { PageKey } from '../types'
+import { filterWorkItemsForFeishuUser } from '../workItemFilters'
 import { Avatar } from './ui'
 
 const pageMeta: Record<PageKey, { label: string; group: string; title: string }> = {
@@ -57,14 +58,15 @@ export function Layout({
   onNavigate: (page: PageKey) => void
   children: ReactNode
 }) {
-  const { notify, workItems } = useData()
+  const { notify, workItems, feishuAgent, feishuIntegration } = useData()
   const { user, logout } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const meta = pageMeta[page]
-  const openCount = workItems.filter(
-    (item) => item.status === '待处理' || item.status === '进行中',
-  ).length
+  const linkedFeishuUser =
+    feishuAgent.health?.meegle.currentUser ??
+    (feishuIntegration.userKey ? { userKey: feishuIntegration.userKey } : undefined)
+  const workItemCount = filterWorkItemsForFeishuUser(workItems, linkedFeishuUser).length
   const operatorName = user?.username ?? '本地管理员'
 
   const navigate = (target: PageKey) => {
@@ -114,8 +116,8 @@ export function Layout({
                       <Icon size={18} strokeWidth={1.9} />
                     </span>
                     <span>{pageMeta[item.key].label}</span>
-                    {item.key === 'work-items' && openCount > 0 && (
-                      <span className="nav-count">{openCount}</span>
+                    {item.key === 'work-items' && workItemCount > 0 && (
+                      <span className="nav-count">{workItemCount}</span>
                     )}
                   </button>
                 )

@@ -35,6 +35,11 @@ const health = {
     authenticated: true,
     host: 'project.feishu.cn',
     accessToken: 'must-not-be-stored-in-public-state',
+    currentUser: {
+      userKey: 'user-7160509105839292444',
+      name: '陈华娶',
+      email: 'chenhuaqu@ruijie.com.cn',
+    },
   },
   feishuMcp: {
     enabled: true,
@@ -133,6 +138,11 @@ test('代理心跳只保存脱敏状态并据此判断在线', () => {
     )
     assert.equal(sanitized.config.configured, true)
     assert.equal(sanitized.meegle.authenticated, true)
+    assert.deepEqual(sanitized.meegle.currentUser, {
+      userKey: 'user-7160509105839292444',
+      name: '陈华娶',
+      email: 'chenhuaqu@ruijie.com.cn',
+    })
     assert.equal(sanitized.feishuMcp?.configured, true)
     assert.equal(sanitized.feishuMcp?.available, true)
     assert.equal(sanitized.feishuMcp?.authenticated, false)

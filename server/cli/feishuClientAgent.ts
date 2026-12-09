@@ -308,6 +308,8 @@ let deliveryProgressQueued = false
 const activeCommandIds = new Set<string>()
 let cachedAuth: Awaited<ReturnType<typeof authStatus>> | null = null
 let cachedAuthAt = 0
+let cachedMeegleUser: MeegleCurrentUser | null = null
+let cachedMeegleUserAt = 0
 let cachedMcpAuth: ReturnType<typeof inspectFeishuMcpAuth> | null = null
 let cachedMcpAuthAt = 0
 let cachedMcpAuthKey = ''
@@ -733,6 +735,45 @@ async function currentAuthStatus(
   return cachedAuth
 }
 
+interface MeegleCurrentUser {
+  userKey: string
+  name: string
+  email?: string
+}
+
+async function currentMeegleUser(force = false): Promise<MeegleCurrentUser | undefined> {
+  if (!force && cachedMeegleUser && Date.now() - cachedMeegleUserAt < 60_000) {
+    return cachedMeegleUser
+  }
+  const result = await runCommand(
+    meegleCommand,
+    ['user', 'me', '--format', 'json'],
+    process.env,
+    20_000,
+  )
+  const payload = parseJson(result.stdout) ?? parseJson(result.stderr)
+  if (result.exitCode !== 0 || !isRecord(payload)) {
+    cachedMeegleUser = null
+    cachedMeegleUserAt = Date.now()
+    return undefined
+  }
+  const userKey = text(payload.user_key) || text(payload.userKey)
+  const name =
+    text(payload.name_cn) || text(payload.name_en) || text(payload.name) || text(payload.email)
+  if (!userKey && !name) {
+    cachedMeegleUser = null
+    cachedMeegleUserAt = Date.now()
+    return undefined
+  }
+  cachedMeegleUser = {
+    userKey,
+    name,
+    ...(text(payload.email) ? { email: text(payload.email) } : {}),
+  }
+  cachedMeegleUserAt = Date.now()
+  return cachedMeegleUser
+}
+
 async function currentFeishuMcpStatus(force = false): Promise<FeishuMcpPublicStatus> {
   const resolution = resolveFeishuMcpRuntime()
   if (!resolution.status.available) return resolution.status
@@ -789,7 +830,9 @@ async function currentHealth(): Promise<{
   ok: true
   version: number
   config: ReturnType<typeof publicFeishuAgentConfig>
-  meegle: Awaited<ReturnType<typeof authStatus>>
+  meegle: Awaited<ReturnType<typeof authStatus>> & {
+    currentUser?: MeegleCurrentUser
+  }
   running: boolean
   lastRun: LastRun | null
   pendingLogin: LoginChallenge | null
@@ -826,19 +869,20 @@ async function currentHealth(): Promise<{
   const pendingPairing =
     existsSync(pairingStatePath) ? readPendingAgentPairing() : undefined
   const auth = await currentAuthStatus()
+  const currentUser = auth.authenticated ? await currentMeegleUser() : undefined
   const feishuMcp = await currentFeishuMcpStatus()
   const meegleMcp = resolveMeegleMcpRuntime()
   const codexBinary = resolveCodexBinary()
   return {
     ok: true,
-    version: 16,
+    version: 17,
     config: {
       ...publicFeishuAgentConfig(config),
       ...(pendingPairing
         ? { clientId: pendingPairing.clientId, clientName: pendingPairing.clientName }
         : {}),
     },
-    meegle: auth,
+    meegle: { ...auth, ...(currentUser ? { currentUser } : {}) },
     running,
     lastRun,
     pendingLogin,
@@ -2226,6 +2270,8 @@ async function setupMeegleCli(): Promise<{
 
     cachedAuth = null
     cachedAuthAt = 0
+    cachedMeegleUser = null
+    cachedMeegleUserAt = 0
     cachedMcpAuth = null
     cachedMcpAuthAt = 0
     status = await authStatus()
@@ -2269,6 +2315,10 @@ async function pollLogin(): Promise<{ authenticated: boolean; message?: string }
     result.exitCode === 0 && isRecord(payload) && payload.authenticated === true
   if (authenticated) {
     pendingLogin = null
+    cachedAuth = null
+    cachedAuthAt = 0
+    cachedMeegleUser = null
+    cachedMeegleUserAt = 0
     return { authenticated: true, message: '飞书授权完成' }
   }
   const message = isRecord(payload)
