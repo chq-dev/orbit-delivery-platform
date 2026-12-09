@@ -8,7 +8,7 @@ export interface WorkItemFilters {
   platformStatus: WorkItemStatusFilter
   feishuStatus: string
   projectLine: string
-  owner: string
+  relatedPerson: string
   search: string
 }
 
@@ -23,6 +23,15 @@ export function splitWorkItemValues(value?: string): string[] {
   return [...new Set(value.split(/[,，]/).map((entry) => entry.trim()).filter(Boolean))]
 }
 
+export function relatedWorkItemPeople(item: WorkItem): string[] {
+  return [
+    ...new Set([
+      ...splitWorkItemValues(item.participants),
+      ...splitWorkItemValues(item.owner),
+    ]),
+  ]
+}
+
 export function workItemBelongsToFeishuUser(
   item: WorkItem,
   user?: LinkedFeishuUser,
@@ -33,8 +42,7 @@ export function workItemBelongsToFeishuUser(
     .map((value) => value?.trim())
     .filter((value): value is string => Boolean(value))
   if (identities.length === 0) return false
-  const owners = splitWorkItemValues(item.owner)
-  return owners.some((owner) => identities.includes(owner))
+  return relatedWorkItemPeople(item).some((person) => identities.includes(person))
 }
 
 export function filterWorkItemsForFeishuUser(
@@ -46,7 +54,7 @@ export function filterWorkItemsForFeishuUser(
 
 export function collectWorkItemFilterValues(
   items: WorkItem[],
-  field: 'feishuStatus' | 'projectLine' | 'owner',
+  field: 'feishuStatus' | 'projectLine' | 'relatedPerson',
 ): string[] {
   const values = new Set<string>()
   for (const item of items) {
@@ -54,7 +62,11 @@ export function collectWorkItemFilterValues(
       if (item.feishuStatus?.trim()) values.add(item.feishuStatus.trim())
       continue
     }
-    for (const value of splitWorkItemValues(item[field])) values.add(value)
+    if (field === 'relatedPerson') {
+      for (const person of relatedWorkItemPeople(item)) values.add(person)
+      continue
+    }
+    for (const value of splitWorkItemValues(item.projectLine)) values.add(value)
   }
   return [...values].sort((left, right) => left.localeCompare(right, 'zh-CN'))
 }
@@ -68,12 +80,18 @@ export function filterWorkItems(items: WorkItem[], filters: WorkItemFilters): Wo
     if (filters.projectLine && !splitWorkItemValues(item.projectLine).includes(filters.projectLine)) {
       return false
     }
-    if (filters.owner && !splitWorkItemValues(item.owner).includes(filters.owner)) return false
+    if (
+      filters.relatedPerson &&
+      !relatedWorkItemPeople(item).includes(filters.relatedPerson)
+    ) {
+      return false
+    }
     if (!search) return true
     return [
       item.id,
       item.title,
       item.owner,
+      item.participants,
       item.branch,
       item.externalId,
       item.feishuStatus,
@@ -90,6 +108,11 @@ export function hasActiveWorkItemFilters(filters: WorkItemFilters): boolean {
   return (
     filters.type !== 'all' ||
     filters.platformStatus !== 'all' ||
-    Boolean(filters.feishuStatus || filters.projectLine || filters.owner || filters.search.trim())
+    Boolean(
+      filters.feishuStatus ||
+        filters.projectLine ||
+        filters.relatedPerson ||
+        filters.search.trim(),
+    )
   )
 }

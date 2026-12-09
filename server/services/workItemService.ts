@@ -26,6 +26,7 @@ interface WorkItemRow {
   repo_id: string
   branch: string
   owner: string
+  participants: string | null
   source: 'local' | 'feishu' | 'ruijie'
   external_id: string | null
   feishu_status: string | null
@@ -60,6 +61,7 @@ export interface SyncedFeishuWorkItem {
   description: string
   priority: Priority
   owner: string
+  participants?: string
   updatedAt: string
   status?: WorkItemStatus
   feishuStatus?: string
@@ -150,6 +152,7 @@ function rowToWorkItem(row: WorkItemRow): WorkItem {
     repoId: row.repo_id,
     branch: row.branch,
     owner: row.owner,
+    participants: row.participants ?? undefined,
     updatedAt: formatDisplayTime(row.updated_at),
     createdAt: row.created_at.slice(0, 10),
     source: row.source,
@@ -166,7 +169,7 @@ function rowToWorkItem(row: WorkItemRow): WorkItem {
 
 function selectSql(): string {
   return `SELECT id, type, title, description, priority, status, repo_id, branch, owner,
-                 source, external_id, feishu_status, project_line, design_reference,
+                 participants, source, external_id, feishu_status, project_line, design_reference,
                  requirement_breakdown, defect_note, delivery_resolution,
                  (SELECT COUNT(*) FROM work_item_attachments
                   WHERE work_item_attachments.work_item_id = work_items.id)
@@ -188,7 +191,7 @@ export function listWorkItems(db: AppDatabase, ownerUserId?: string): WorkItem[]
 export function listWorkItemSummaries(db: AppDatabase, ownerUserId?: string): WorkItem[] {
   const query =
       `SELECT id, type, title, '' AS description, priority, status, repo_id, branch, owner,
-              source, external_id, feishu_status, project_line, design_reference,
+              participants, source, external_id, feishu_status, project_line, design_reference,
               '' AS requirement_breakdown, defect_note, delivery_resolution,
               (SELECT COUNT(*) FROM work_item_attachments
                WHERE work_item_attachments.work_item_id = work_items.id)
@@ -475,6 +478,7 @@ interface SyncedExternalWorkItem {
   description: string
   priority: Priority
   owner: string
+  participants?: string
   updatedAt: string
   status?: WorkItemStatus
   feishuStatus?: string
@@ -505,6 +509,7 @@ function upsertExternalWorkItems(
   const updateExisting = db.prepare(
     `UPDATE work_items
      SET title = ?, description = ?, priority = ?, repo_id = ?, branch = ?, owner = ?,
+         participants = COALESCE(?, participants),
          status = CASE
            WHEN ? = '已关闭' THEN '已关闭'
            WHEN status = '待处理' THEN ?
@@ -515,9 +520,9 @@ function upsertExternalWorkItems(
   )
   const insertWorkItem = db.prepare(
     `INSERT INTO work_items
-      (id, owner_user_id, type, title, description, priority, status, repo_id, branch, owner, source, external_id,
-       feishu_status, project_line, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, owner_user_id, type, title, description, priority, status, repo_id, branch, owner, participants,
+       source, external_id, feishu_status, project_line, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
 
   let created = 0
@@ -536,6 +541,7 @@ function upsertExternalWorkItems(
         repoId,
         repository.branch,
         item.owner,
+        item.participants ?? null,
         status,
         status,
         feishuStatus,
@@ -563,6 +569,7 @@ function upsertExternalWorkItems(
       repoId,
       repository.branch,
       item.owner,
+      item.participants ?? null,
       source,
       item.externalId,
       feishuStatus,

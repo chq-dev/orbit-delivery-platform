@@ -50,6 +50,7 @@ import {
   filterWorkItems,
   filterWorkItemsForFeishuUser,
   hasActiveWorkItemFilters,
+  relatedWorkItemPeople,
   type LinkedFeishuUser,
   type WorkItemFilters,
 } from '../workItemFilters'
@@ -97,7 +98,7 @@ export function WorkItems({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [feishuStatusFilter, setFeishuStatusFilter] = useState('')
   const [projectLineFilter, setProjectLineFilter] = useState('')
-  const [ownerFilter, setOwnerFilter] = useState('')
+  const [relatedPersonFilter, setRelatedPersonFilter] = useState('')
   const [search, setSearch] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [createType, setCreateType] = useState<WorkItemType>('requirement')
@@ -135,7 +136,7 @@ export function WorkItems({
     () => ({
       feishuStatuses: collectWorkItemFilterValues(scopedWorkItems, 'feishuStatus'),
       projectLines: collectWorkItemFilterValues(scopedWorkItems, 'projectLine'),
-      owners: collectWorkItemFilterValues(scopedWorkItems, 'owner'),
+      relatedPeople: collectWorkItemFilterValues(scopedWorkItems, 'relatedPerson'),
     }),
     [scopedWorkItems],
   )
@@ -145,10 +146,10 @@ export function WorkItems({
       platformStatus: statusFilter,
       feishuStatus: feishuStatusFilter,
       projectLine: projectLineFilter,
-      owner: ownerFilter,
+      relatedPerson: relatedPersonFilter,
       search,
     }),
-    [feishuStatusFilter, ownerFilter, projectLineFilter, search, statusFilter, tab],
+    [feishuStatusFilter, relatedPersonFilter, projectLineFilter, search, statusFilter, tab],
   )
   const filtered = useMemo(
     () => filterWorkItems(scopedWorkItems, filters),
@@ -175,7 +176,7 @@ export function WorkItems({
     setStatusFilter('all')
     setFeishuStatusFilter('')
     setProjectLineFilter('')
-    setOwnerFilter('')
+    setRelatedPersonFilter('')
     setSearch('')
   }
 
@@ -344,8 +345,8 @@ export function WorkItems({
           <h1>需求与缺陷</h1>
           <p>
             {linkedFeishuUser?.name
-              ? `仅展示飞书账号 ${linkedFeishuUser.name} 负责的需求与缺陷。`
-              : '飞书来源工作项只会展示当前绑定账号负责的数据。'}
+              ? `仅展示飞书账号 ${linkedFeishuUser.name} 参与或负责的需求与缺陷。`
+              : '飞书来源工作项只会展示当前绑定账号参与或负责的数据。'}
             关联代码仓库后即可自动设计、编码、集成验证、提交、编译与测试。
           </p>
         </div>
@@ -495,13 +496,13 @@ export function WorkItems({
             </select>
             <select
               className="compact-select work-filter-select"
-              value={ownerFilter}
-              aria-label="负责人筛选"
-              onChange={(event) => setOwnerFilter(event.target.value)}
+              value={relatedPersonFilter}
+              aria-label="关联人筛选"
+              onChange={(event) => setRelatedPersonFilter(event.target.value)}
             >
-              <option value="">全部负责人</option>
-              {filterOptions.owners.map((owner) => (
-                <option key={owner} value={owner}>{owner}</option>
+              <option value="">全部关联人</option>
+              {filterOptions.relatedPeople.map((person) => (
+                <option key={person} value={person}>{person}</option>
               ))}
             </select>
             <label className="toolbar-search narrow">
@@ -509,7 +510,7 @@ export function WorkItems({
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="搜索编号、标题、负责人或项目线"
+                placeholder="搜索编号、标题、关联人或项目线"
               />
             </label>
             {hasActiveFilters && (
@@ -530,7 +531,8 @@ export function WorkItems({
                 <th>优先级</th>
                 <th>状态</th>
                 <th>关联仓库</th>
-                <th>负责人</th>
+                <th>关联人</th>
+                <th>当前负责人</th>
                 <th>最近更新</th>
                 <th>操作</th>
               </tr>
@@ -539,6 +541,7 @@ export function WorkItems({
               {paged.map((item) => {
                 const repo = repositories.find((entry) => entry.id === item.repoId)
                 const latestRun = pipelines.find((run) => run.workItemId === item.id)
+                const relatedPeople = relatedWorkItemPeople(item)
                 return (
                   <tr key={item.id} onClick={() => void openDetail(item)}>
                     <td>
@@ -582,6 +585,22 @@ export function WorkItems({
                         <strong>{repo?.name ?? '未关联'}</strong>
                         <small><GitBranch size={11} /> {item.branch}</small>
                       </div>
+                    </td>
+                    <td>
+                      {relatedPeople.length > 0 ? (
+                        <span
+                          className="member-cell related-people-cell"
+                          title={relatedPeople.join('、')}
+                        >
+                          <Avatar name={relatedPeople[0]} size="sm" />
+                          <span>{relatedPeople.slice(0, 2).join('、')}</span>
+                          {relatedPeople.length > 2 && (
+                            <small>+{relatedPeople.length - 2}</small>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="muted-cell">—</span>
+                      )}
                     </td>
                     <td>
                       <span className="member-cell"><Avatar name={item.owner} size="sm" /> {item.owner}</span>
@@ -641,8 +660,8 @@ export function WorkItems({
                   ? '列表数据较大，正在后台加载，页面其他区域可以继续使用。'
                   : scopedWorkItems.length === 0
                 ? linkedFeishuUser?.name
-                  ? `当前绑定飞书账号 ${linkedFeishuUser.name} 没有负责中的需求或缺陷；完成其他账号授权后可切换数据范围。`
-                  : '请确认本机飞书代理已授权，并运行一次飞书同步；同步完成后只会展示当前账号负责的数据。'
+                  ? `当前绑定飞书账号 ${linkedFeishuUser.name} 暂无参与或负责的需求与缺陷；完成其他账号授权后可切换数据范围。`
+                  : '请确认本机飞书代理已授权，并运行一次飞书同步；同步完成后只会展示当前账号参与或负责的数据。'
                 : '调整筛选条件，或创建一个新的需求 / 缺陷。'}
             </p>
             {workItemsError && (
@@ -950,8 +969,12 @@ npm run sync:feishu:snapshot:watch`}
                 <strong><GitBranch size={13} /> {detailItem.branch}</strong>
               </div>
               <div>
-                <small>负责人</small>
+                <small>当前负责人</small>
                 <strong><UserRound size={13} /> {detailItem.owner}</strong>
+              </div>
+              <div>
+                <small>关联人</small>
+                <strong>{detailItem.participants || '未同步'}</strong>
               </div>
               <div>
                 <small>项目线</small>

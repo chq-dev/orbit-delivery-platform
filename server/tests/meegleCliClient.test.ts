@@ -36,10 +36,11 @@ test('Meegle CLI 客户端按 story/issue 拉取工作项并补充描述', async
       const mql = args[args.indexOf('--mql') + 1]
       if (mql.includes('`story`')) {
         assert.match(mql, /FROM `rjcloud`\.`story`/)
-        assert.match(mql, /`archiving_date` IS NULL/)
+        assert.doesNotMatch(mql, /`archiving_date` IS NULL/)
+        assert.match(mql, /all_participate_persons\(\)/)
         assert.match(
           mql,
-          /array_contains\(`current_status_operator`, current_login_user\(\)\)/,
+          /array_contains\(all_participate_persons\(\), current_login_user\(\)\)/,
         )
         assert.match(mql, /`field_c7834f`/)
         return result({
@@ -54,6 +55,7 @@ test('Meegle CLI 客户端按 story/issue 拉取工作项并补充描述', async
                   name: '需求 A',
                   priority: { label: '高' },
                   current_status_operator: [{ name: 'Alice' }],
+                  all_participate_persons: 'Alice,Carol',
                   updated_at: '2026-10-29T01:00:00.000Z',
                 },
                 {
@@ -128,6 +130,7 @@ test('Meegle CLI 客户端按 story/issue 拉取工作项并补充描述', async
       description: item.description,
       priority: item.priority,
       owner: item.owner,
+      participants: item.participants,
     })),
     [
       {
@@ -137,6 +140,7 @@ test('Meegle CLI 客户端按 story/issue 拉取工作项并补充描述', async
         description: '来自飞书的需求描述',
         priority: '高',
         owner: 'Alice',
+        participants: 'Alice,Carol',
       },
       {
         externalId: 'rjcloud:story:102',
@@ -145,6 +149,7 @@ test('Meegle CLI 客户端按 story/issue 拉取工作项并补充描述', async
         description: '需求 B',
         priority: '中',
         owner: 'Bob',
+        participants: undefined,
       },
       {
         externalId: 'rjcloud:issue:201',
@@ -153,6 +158,7 @@ test('Meegle CLI 客户端按 story/issue 拉取工作项并补充描述', async
         description: '来自飞书的缺陷描述',
         priority: '紧急',
         owner: 'carol',
+        participants: undefined,
       },
     ],
   )
@@ -244,6 +250,17 @@ test('Meegle CLI 解析 moql_field_list 真实响应并映射负责人与优先�
                     value_type: 'user_value_list',
                   },
                   {
+                    key: 'participants_hash',
+                    name: '全部人员',
+                    value: {
+                      user_value_list: [
+                        { name_cn: 'Alice', user_key: 'user-1' },
+                        { name_cn: 'Bob', user_key: 'user-2' },
+                      ],
+                    },
+                    value_type: 'user_value_list',
+                  },
+                  {
                     key: 'field_c7834f',
                     value: {
                       key_label_value_list: [
@@ -283,6 +300,7 @@ test('Meegle CLI 解析 moql_field_list 真实响应并映射负责人与优先�
     description: '来自查询的真实描述',
     priority: '高',
     owner: 'Alice',
+    participants: 'Alice,Bob',
     status: '进行中',
     feishuStatus: '开发中',
     projectLine: 'MACC,EWEB',
@@ -569,7 +587,7 @@ test('Meegle MCP 查询构造标题、状态、负责人和日期过滤', () => 
     since: '2026-10-01',
   })
   assert.match(mql, /FROM `rjcloud`\.`story`/)
-  assert.match(mql, /`archiving_date` IS NULL/)
+  assert.doesNotMatch(mql, /`archiving_date` IS NULL/)
   assert.match(mql, /`updated_at` >= '2026-10-01'/)
   assert.match(mql, /`name` LIKE '%家用 O\\'Reilly\\_100\\%%'/)
   assert.match(mql, /`work_item_status` = '规划中'/)

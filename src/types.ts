@@ -150,6 +150,7 @@ export interface WorkItem {
   repoId: string
   branch: string
   owner: string
+  participants?: string
   updatedAt: string
   createdAt: string
   source?: 'local' | 'feishu' | 'ruijie'

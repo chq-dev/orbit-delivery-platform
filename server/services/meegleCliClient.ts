@@ -196,9 +196,12 @@ function collectWorkItemRows(value: unknown, rows: Map<string, Record<string, un
     const normalized: Record<string, unknown> = { ...value }
     for (const field of moqlFields) {
       if (!isRecord(field)) continue
-      const key = scalarText(field.key ?? field.field_key ?? field.name)
-      if (!key) continue
-      normalized[key] = moqlValueText(field.value ?? field.field_value)
+      const key = scalarText(field.key ?? field.field_key)
+      const fieldName = scalarText(field.name)
+      if (!key && !fieldName) continue
+      const value = moqlValueText(field.value ?? field.field_value)
+      if (key) normalized[key] = value
+      if (fieldName) normalized[fieldName] = value
     }
     const id = workItemId(normalized)
     const title = workItemTitle(normalized)
@@ -393,12 +396,13 @@ function buildMql(
     '`updated_at`',
   ]
   if (projectField) fields.push(`\`${projectField}\``)
-  const conditions = ['`archiving_date` IS NULL']
+  if (onlyAssignedToCurrentUser) fields.push('all_participate_persons()')
+  const conditions: string[] = []
   if (onlyAssignedToCurrentUser) {
-    conditions.push('array_contains(`current_status_operator`, current_login_user())')
+    conditions.push('array_contains(all_participate_persons(), current_login_user())')
   }
   if (since) conditions.push(`\`updated_at\` >= '${since}'`)
-  const where = ` WHERE ${conditions.join(' AND ')}`
+  const where = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
   return `SELECT ${fields.join(', ')} FROM \`${projectKey}\`.\`${typeKey}\`${where} ORDER BY \`updated_at\` DESC`
 }
 
@@ -426,7 +430,7 @@ export function buildMeegleWorkItemMql(
     '`updated_at`',
   ]
   if (projectField) fields.push(`\`${projectField}\``)
-  const conditions = ['`archiving_date` IS NULL']
+  const conditions: string[] = []
   const since = filter.since?.trim()
   if (since) {
     if (!DATE_PATTERN.test(since)) {
@@ -440,7 +444,8 @@ export function buildMeegleWorkItemMql(
   if (status) conditions.push(`\`work_item_status\` = '${mqlString(status)}'`)
   const owner = filter.owner?.trim().slice(0, 200)
   if (owner) conditions.push(`\`current_status_operator\` = '${mqlString(owner)}'`)
-  return `SELECT ${fields.join(', ')} FROM \`${projectKey}\`.\`${typeKey}\` WHERE ${conditions.join(' AND ')} ORDER BY \`updated_at\` DESC LIMIT 50`
+  const where = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : ''
+  return `SELECT ${fields.join(', ')} FROM \`${projectKey}\`.\`${typeKey}\`${where} ORDER BY \`updated_at\` DESC LIMIT 50`
 }
 
 function shouldRetryMeegleResult(result: MeegleCommandResult): boolean {
@@ -792,6 +797,7 @@ function mapWorkItem(
     'user_key',
     'created_by',
   ])
+  const participants = textFromFields(raw, ['全部人员', 'all_participate_persons'])
   const feishuStatus = textFromFields(raw, ['work_item_status', 'status', 'state'])
   const projectLine = normalizeMultiText(
     projectField ? multiTextFromFields(raw, [projectField]) : '',
@@ -804,6 +810,7 @@ function mapWorkItem(
     description: boundedText(description, 20_000),
     priority: normalizePriority(priorityText),
     owner: boundedText(owner || defaultOwner, 100),
+    ...(participants ? { participants: boundedText(participants, 2_000) } : {}),
     status: normalizeWorkItemStatus(feishuStatus),
     feishuStatus: feishuStatus ? boundedText(feishuStatus, 100) : undefined,
     ...(projectLine ? { projectLine: boundedText(projectLine, 500) } : {}),

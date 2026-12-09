@@ -20,6 +20,7 @@ interface FeishuWorkItemRow {
   priority: Priority
   status: WorkItemStatus
   owner: string
+  participants: string | null
   external_id: string
   feishu_status: string | null
   project_line: string | null
@@ -37,7 +38,7 @@ const db = createDatabase({ filename: config.dbPath })
 try {
   const rows = db
     .prepare(
-      `SELECT type, title, description, priority, status, owner, external_id,
+      `SELECT type, title, description, priority, status, owner, participants, external_id,
               feishu_status, project_line, updated_at
        FROM work_items
        WHERE source = 'feishu' AND external_id IS NOT NULL AND external_id <> ''
@@ -52,6 +53,7 @@ try {
     description: row.description,
     priority: row.priority,
     owner: row.owner,
+    participants: row.participants ?? undefined,
     status: row.status,
     feishuStatus: row.feishu_status ?? undefined,
     projectLine: row.project_line ?? undefined,

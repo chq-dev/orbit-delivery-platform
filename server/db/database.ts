@@ -66,6 +66,7 @@ export function createDatabase(options: DatabaseOptions): AppDatabase {
         ensureColumn(db, 'work_items', 'archived_at', 'TEXT')
         ensureColumn(db, 'work_items', 'feishu_status', 'TEXT')
         ensureColumn(db, 'work_items', 'project_line', 'TEXT')
+        ensureColumn(db, 'work_items', 'participants', 'TEXT')
         ensureColumn(db, 'work_items', 'design_reference', 'TEXT')
         ensureColumn(db, 'work_items', 'requirement_breakdown', 'TEXT')
         ensureColumn(db, 'work_items', 'defect_note', 'TEXT')
@@ -202,6 +203,7 @@ const ownershipTableDefinitions: Record<
       repo_id TEXT NOT NULL REFERENCES repositories(id) ON DELETE RESTRICT,
       branch TEXT NOT NULL,
       owner TEXT NOT NULL,
+      participants TEXT,
       source TEXT NOT NULL CHECK (source IN ('local', 'feishu', 'ruijie')),
       external_id TEXT,
       feishu_status TEXT,

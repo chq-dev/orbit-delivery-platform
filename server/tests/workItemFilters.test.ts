@@ -15,7 +15,7 @@ const baseFilters: WorkItemFilters = {
   platformStatus: 'all',
   feishuStatus: '',
   projectLine: '',
-  owner: '',
+  relatedPerson: '',
   search: '',
 }
 
@@ -46,7 +46,8 @@ const items: WorkItem[] = [
     status: '待处理',
     repoId: 'repo-1',
     branch: 'dev-harvey',
-    owner: '林维城,刘清',
+    owner: '林维城',
+    participants: '林维城,刘清',
     updatedAt: '2026-10-29',
     createdAt: '2026-10-28',
     source: 'feishu',
@@ -56,7 +57,7 @@ const items: WorkItem[] = [
   },
 ]
 
-test('项目线、飞书状态和负责人按飞书多值字段过滤', () => {
+test('项目线、飞书状态和关联人按飞书多值字段过滤', () => {
   assert.deepEqual(splitWorkItemValues('MACC, EWEB，MACC'), ['MACC', 'EWEB'])
   assert.deepEqual(
     filterWorkItems(items, { ...baseFilters, projectLine: 'MACC' }).map((item) => item.id),
@@ -67,7 +68,7 @@ test('项目线、飞书状态和负责人按飞书多值字段过滤', () => {
     ['BUG-1'],
   )
   assert.deepEqual(
-    filterWorkItems(items, { ...baseFilters, owner: '刘清' }).map((item) => item.id),
+    filterWorkItems(items, { ...baseFilters, relatedPerson: '刘清' }).map((item) => item.id),
     ['REQ-1', 'BUG-1'],
   )
   assert.deepEqual(
@@ -80,7 +81,7 @@ test('项目线、飞书状态和负责人按飞书多值字段过滤', () => {
   )
 })
 
-test('飞书来源工作项只保留绑定账号负责的记录', () => {
+test('飞书来源工作项保留绑定账号参与或负责的记录', () => {
   assert.deepEqual(
     filterWorkItemsForFeishuUser(items, { name: '刘清' }).map((item) => item.id),
     ['REQ-1', 'BUG-1'],
@@ -105,7 +106,7 @@ test('筛选选项去重并排序，且能识别是否启用了筛选', () => {
     'EWEB',
     'MACC',
   ])
-  assert.deepEqual(collectWorkItemFilterValues(items, 'owner'), ['林维城', '刘清'])
+  assert.deepEqual(collectWorkItemFilterValues(items, 'relatedPerson'), ['林维城', '刘清'])
   assert.deepEqual(collectWorkItemFilterValues(items, 'feishuStatus'), ['新', '转测试'])
   assert.equal(hasActiveWorkItemFilters(baseFilters), false)
   assert.equal(hasActiveWorkItemFilters({ ...baseFilters, projectLine: 'MACC' }), true)

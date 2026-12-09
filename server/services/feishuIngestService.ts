@@ -69,6 +69,7 @@ function normalizeItem(raw: unknown, projectKey: string): SyncedFeishuWorkItem {
     description: optionalText(raw.description, '描述', 20_000) ?? title,
     priority: oneOf(raw.priority, '优先级', priorities) as Priority,
     owner: optionalText(raw.owner, '负责人', 100) ?? config.feishuDefaultOwner,
+    participants: optionalText(raw.participants, '参与人', 2_000),
     updatedAt: normalizeTimestamp(raw.updatedAt),
     status:
       raw.status === undefined || raw.status === ''

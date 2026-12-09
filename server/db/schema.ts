@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 32
+export const SCHEMA_VERSION = 33
 
 export const schemaSql = `
 CREATE TABLE IF NOT EXISTS sequences (
@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS work_items (
   repo_id TEXT NOT NULL REFERENCES repositories(id) ON DELETE RESTRICT,
   branch TEXT NOT NULL,
   owner TEXT NOT NULL,
+  participants TEXT,
   source TEXT NOT NULL CHECK (source IN ('local', 'feishu', 'ruijie')),
   external_id TEXT,
   feishu_status TEXT,

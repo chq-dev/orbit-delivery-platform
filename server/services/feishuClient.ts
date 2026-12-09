@@ -29,6 +29,7 @@ export interface FeishuInboxRecord {
   description: string
   priority: Priority
   owner: string
+  participants?: string
   updatedAt: string
 }
 
@@ -173,6 +174,30 @@ function scalarText(value: unknown): string {
   return ''
 }
 
+function joinedText(value: unknown): string {
+  if (Array.isArray(value)) {
+    return [...new Set(value.map((entry) => scalarText(entry)).filter(Boolean))].join(',')
+  }
+  if (isRecord(value) && Array.isArray(value.user_value_list)) {
+    return joinedText(value.user_value_list)
+  }
+  return scalarText(value)
+}
+
+function findJoinedValue(
+  raw: Record<string, unknown>,
+  fields: Map<string, unknown>,
+  keys: string[],
+): string {
+  for (const key of keys) {
+    const direct = joinedText(raw[key])
+    if (direct) return direct
+    const mapped = joinedText(fields.get(key))
+    if (mapped) return mapped
+  }
+  return ''
+}
+
 function fieldMapOf(raw: Record<string, unknown>): Map<string, unknown> {
   const result = new Map<string, unknown>()
   const sources = [raw.fields, raw.field_values, raw.field_value_pairs, raw.custom_fields]
@@ -270,6 +295,11 @@ function mapWorkItem(
     'user_key',
     'created_by',
   ])
+  const participants = findJoinedValue(raw, fields, [
+    'all_participate_persons',
+    '全部人员',
+    'participants',
+  ])
   const updatedAt = normalizeTimestamp(
     raw.updated_at ?? raw.update_time ?? raw.updatedAt ?? raw.modified_at,
   )
@@ -281,6 +311,7 @@ function mapWorkItem(
     description: description || title,
     priority: normalizePriority(priorityText),
     owner: owner || defaultOwner,
+    ...(participants ? { participants } : {}),
     updatedAt,
   }
 }

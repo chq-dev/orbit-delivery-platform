@@ -13,6 +13,7 @@ export interface FeishuSnapshotItem {
   description: string
   priority: Priority
   owner: string
+  participants?: string
   updatedAt: string
   status?: WorkItemStatus
   feishuStatus?: string
@@ -118,6 +119,7 @@ function mapItem(
     repoId: repository?.id ?? '',
     branch: item.branch || repository?.branch || '',
     owner: item.owner || '飞书同步',
+    participants: item.participants,
     updatedAt,
     createdAt: updatedAt,
     source: 'feishu',
@@ -160,6 +162,7 @@ export function parseFeishuSnapshot(payload: unknown): ParsedFeishuSnapshot {
       description: text(raw.description),
       priority: normalizePriority(raw.priority),
       owner: text(raw.owner) || '飞书同步',
+      participants: text(raw.participants) || undefined,
       updatedAt: text(raw.updatedAt) || syncedAt,
       status: normalizeStatus(raw.status),
       feishuStatus: text(raw.feishuStatus) || undefined,
@@ -213,6 +216,7 @@ export function mergeFeishuSnapshot(
         description: item.description || serverItem.description,
         priority: item.priority,
         owner: item.owner,
+        participants: item.participants ?? serverItem.participants,
         updatedAt: item.updatedAt,
         source: 'feishu' as const,
         externalId: item.externalId,

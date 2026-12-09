@@ -46,6 +46,7 @@ test('外部同步批量写入工作项并按 externalId 幂等更新', () => {
         description: '来自 Meegle CLI 的需求',
         priority: '高',
         owner: 'Alice',
+        participants: 'Alice,Carol',
         projectLine: 'MACC,EWEB',
         updatedAt: '2026-10-29T01:00:00.000Z',
       },
@@ -70,6 +71,10 @@ test('外部同步批量写入工作项并按 externalId 幂等更新', () => {
   assert.equal(
     listWorkItems(db).find((item) => item.externalId === 'rjcloud:story:101')?.projectLine,
     'MACC,EWEB',
+  )
+  assert.equal(
+    listWorkItems(db).find((item) => item.externalId === 'rjcloud:story:101')?.participants,
+    'Alice,Carol',
   )
 
   const second = ingestFeishuWorkItems(db, {
@@ -113,6 +118,10 @@ test('外部同步批量写入工作项并按 externalId 幂等更新', () => {
   assert.equal(
     snapshot.items.find((item) => item.externalId === 'rjcloud:story:101')?.projectLine,
     'MACC,EWEB',
+  )
+  assert.equal(
+    snapshot.items.find((item) => item.externalId === 'rjcloud:story:101')?.participants,
+    'Alice,Carol',
   )
   db.close()
 })

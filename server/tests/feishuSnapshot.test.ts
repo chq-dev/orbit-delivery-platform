@@ -49,6 +49,7 @@ test('前端快照按飞书工作项 ID 合并并忽略无效记录', () => {
         description: '来自前端快照的需求',
         priority: '高',
         owner: 'Alice',
+        participants: 'Alice,Carol',
         updatedAt: '2026-10-29T01:50:00.000Z',
         projectLine: 'MACC,EWEB',
       },
@@ -73,6 +74,7 @@ test('前端快照按飞书工作项 ID 合并并忽略无效记录', () => {
   assert.equal(snapshotItems.every((item) => item.repoId === repository.id), true)
   assert.equal(snapshotItems.find((item) => item.type === 'defect')?.id, 'BUG-FS-7142612744')
   assert.equal(snapshotItems[0]?.projectLine, 'MACC,EWEB')
+  assert.equal(snapshotItems[0]?.participants, 'Alice,Carol')
 
   const existing: WorkItem = {
     id: 'REQ-1082',

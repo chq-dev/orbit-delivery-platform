@@ -6391,6 +6391,20 @@ p {
   white-space: nowrap;
 }
 
+.related-people-cell {
+  max-width: 168px;
+}
+
+.related-people-cell > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.related-people-cell small {
+  color: #8f96a8;
+  font-size: 11px;
+}
+
 .table-actions {
   display: flex;
   align-items: center;

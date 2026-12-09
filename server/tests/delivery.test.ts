@@ -130,6 +130,7 @@ test('旧版数据库升级后可使用抓包 Token 存储', () => {
   assert.equal(accountColumns.some((column) => column.name === 'service_url'), true)
   assert.equal(workItemColumns.some((column) => column.name === 'archived_at'), true)
   assert.equal(workItemColumns.some((column) => column.name === 'project_line'), true)
+  assert.equal(workItemColumns.some((column) => column.name === 'participants'), true)
   assert.equal(workItemColumns.some((column) => column.name === 'requirement_breakdown'), true)
   const attachmentTable = upgraded
     .prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = ?")

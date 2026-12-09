@@ -15,6 +15,7 @@ function searchableText(item: WorkItem): string {
     item.externalId,
     item.title,
     item.owner,
+    item.participants,
     item.projectLine,
     item.feishuStatus,
     item.branch,

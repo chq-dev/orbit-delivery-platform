@@ -59,6 +59,7 @@ interface SnapshotRow {
   repo_id: string
   branch: string
   owner: string
+  participants: string | null
   external_id: string
   feishu_status: string | null
   project_line: string | null
@@ -73,7 +74,7 @@ export function readFeishuSnapshotFromDatabase(
   const rows = db
     .prepare(
       `SELECT type, title, description, priority, status, repo_id, branch, owner,
-              external_id, feishu_status, project_line, updated_at
+              participants, external_id, feishu_status, project_line, updated_at
        FROM work_items
        WHERE source = 'feishu' AND external_id IS NOT NULL AND external_id <> ''
          AND archived_at IS NULL${ownerUserId === undefined ? '' : ' AND owner_user_id = ?'}
@@ -90,6 +91,7 @@ export function readFeishuSnapshotFromDatabase(
     description: row.description,
     priority: row.priority,
     owner: row.owner,
+    participants: row.participants ?? undefined,
     updatedAt: Number.isNaN(Date.parse(row.updated_at)) ? fallbackTime : row.updated_at,
     status: row.status,
     feishuStatus: row.feishu_status ?? undefined,
