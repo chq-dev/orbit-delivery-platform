@@ -522,6 +522,7 @@ test('本地编译执行器直接调用 yarn 上传脚本并追加设备参数',
     writeFileSync(
       join(directory, 'lua', 'tools', 'package.json'),
       JSON.stringify({
+        packageManager: 'yarn@1.22.22',
         scripts: {
           'tar:ac': 'node build.js',
           myac: 'node upload.js --ip 10.0.0.1 --port 1 --username old --password old',
