@@ -1,5 +1,5 @@
 import { KeyRound, ShieldCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FeishuConnectInput } from '../api'
 import { useData } from '../store'
 import { Field, Modal } from './ui'
@@ -38,9 +38,16 @@ export function FeishuDirectAuthDialog({
   const [form, setForm] = useState<FeishuConnectInput>(emptyForm)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const initializedOpenRef = useRef(false)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      initializedOpenRef.current = false
+      return
+    }
+    // Status polling and parent re-renders must not overwrite credentials the user is typing.
+    if (initializedOpenRef.current) return
+    initializedOpenRef.current = true
     const configuredMode =
       feishuIntegration.authMode === 'plugin' || feishuIntegration.authMode === 'token'
         ? feishuIntegration.authMode
