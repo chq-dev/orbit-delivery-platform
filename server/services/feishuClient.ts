@@ -199,7 +199,20 @@ function scalarText(value: unknown): string {
     return ''
   }
   if (isRecord(value)) {
-    for (const key of ['text', 'label', 'name', 'title', 'value', 'user_key', 'key', 'email', 'id']) {
+    for (const key of [
+      'text',
+      'label',
+      'name',
+      'name_cn',
+      'name_en',
+      'display_name',
+      'title',
+      'value',
+      'user_key',
+      'key',
+      'email',
+      'id',
+    ]) {
       const text = scalarText(value[key])
       if (text) return text
     }
@@ -211,10 +224,34 @@ function joinedText(value: unknown): string {
   if (Array.isArray(value)) {
     return [...new Set(value.map((entry) => scalarText(entry)).filter(Boolean))].join(',')
   }
-  if (isRecord(value) && Array.isArray(value.user_value_list)) {
-    return joinedText(value.user_value_list)
+  if (isRecord(value)) {
+    for (const key of ['user_value_list', 'owners', 'users', 'user_keys', 'user_key_list']) {
+      if (Array.isArray(value[key])) return joinedText(value[key])
+    }
   }
   return scalarText(value)
+}
+
+function mergeJoinedText(...values: string[]): string {
+  return [...new Set(
+    values
+      .flatMap((value) => value.split(/[,，]/))
+      .map((value) => value.trim())
+      .filter(Boolean),
+  )].join(',')
+}
+
+function roleOwnersText(value: unknown): string {
+  if (Array.isArray(value)) {
+    return mergeJoinedText(
+      ...value.map((entry) => {
+        if (isRecord(entry)) return joinedText(entry.owners ?? entry.members)
+        return joinedText(entry)
+      }),
+    )
+  }
+  if (isRecord(value)) return joinedText(value.owners ?? value.members)
+  return joinedText(value)
 }
 
 function findJoinedValue(
@@ -233,14 +270,29 @@ function findJoinedValue(
 
 function fieldMapOf(raw: Record<string, unknown>): Map<string, unknown> {
   const result = new Map<string, unknown>()
-  const sources = [raw.fields, raw.field_values, raw.field_value_pairs, raw.custom_fields]
+  const sources = [
+    raw.work_item_attribute,
+    raw.fields,
+    raw.work_item_fields,
+    raw.field_values,
+    raw.field_value_pairs,
+    raw.custom_fields,
+  ]
   for (const source of sources) {
     if (Array.isArray(source)) {
       for (const field of source) {
         if (!isRecord(field)) continue
-        const key = scalarText(field.field_key ?? field.key ?? field.name)
-        if (!key) continue
-        result.set(key, field.field_value ?? field.value ?? field.text ?? field.label)
+        const value = field.field_value ?? field.value ?? field.text ?? field.label
+        for (const key of [
+          field.field_key,
+          field.field_alias,
+          field.key,
+          field.name,
+          field.field_name,
+        ]) {
+          const text = scalarText(key)
+          if (text) result.set(text, value)
+        }
       }
       continue
     }
@@ -267,8 +319,37 @@ function findValue(
 
 function recordId(raw: Record<string, unknown>): string {
   const nested = isRecord(raw.work_item) ? raw.work_item : undefined
+  const attribute = isRecord(raw.work_item_attribute) ? raw.work_item_attribute : undefined
   return scalarText(
-    raw.id ?? raw.work_item_id ?? raw.workItemId ?? nested?.id ?? nested?.work_item_id,
+    raw.id ??
+      raw.work_item_id ??
+      raw.workItemId ??
+      nested?.id ??
+      nested?.work_item_id ??
+      attribute?.work_item_id ??
+      attribute?.id,
+  )
+}
+
+function currentNodeOwners(raw: Record<string, unknown>): string {
+  const nodes = [
+    ...(Array.isArray(raw.current_nodes) ? raw.current_nodes : []),
+    ...(Array.isArray(raw.work_item_current_node) ? raw.work_item_current_node : []),
+  ]
+  return mergeJoinedText(
+    ...nodes
+      .filter(isRecord)
+      .map((node) => joinedText(node.owners)),
+  )
+}
+
+function roleMemberOwners(raw: Record<string, unknown>): string {
+  const attribute = isRecord(raw.work_item_attribute) ? raw.work_item_attribute : undefined
+  const roles = Array.isArray(attribute?.role_members) ? attribute.role_members : []
+  return mergeJoinedText(
+    ...roles
+      .filter(isRecord)
+      .map((role) => joinedText(role.members)),
   )
 }
 
@@ -305,7 +386,13 @@ function mapWorkItem(
   const id = recordId(raw)
   if (!id) return undefined
   const fields = fieldMapOf(raw)
-  const title = findValue(raw, fields, ['name', 'title', 'summary', 'work_item_name'])
+  const title = findValue(raw, fields, [
+    'name',
+    'title',
+    'summary',
+    'work_item_name',
+    'work_item_title',
+  ])
   if (!title) return undefined
   const description = findValue(raw, fields, [
     'description',
@@ -327,14 +414,25 @@ function mapWorkItem(
     'assignee_key',
     'user_key',
     'created_by',
-  ])
-  const participants = findJoinedValue(raw, fields, [
-    'all_participate_persons',
-    '全部人员',
-    'participants',
-  ])
+  ]) || currentNodeOwners(raw)
+  const attribute = isRecord(raw.work_item_attribute) ? raw.work_item_attribute : undefined
+  const participants = mergeJoinedText(
+    findJoinedValue(raw, fields, [
+      'all_participate_persons',
+      '全部人员',
+      'participants',
+    ]),
+    roleOwnersText(fields.get('role_owners') ?? raw.role_owners),
+    roleMemberOwners(raw),
+    currentNodeOwners(raw),
+  )
   const updatedAt = normalizeTimestamp(
-    raw.updated_at ?? raw.update_time ?? raw.updatedAt ?? raw.modified_at,
+    raw.updated_at ??
+      raw.update_time ??
+      raw.updatedAt ??
+      raw.modified_at ??
+      attribute?.update_time ??
+      attribute?.updated_at,
   )
 
   return {
@@ -589,7 +687,11 @@ export class FeishuProjectClient {
         method: 'POST',
         body: JSON.stringify({
           work_item_ids: numericIds,
-          expand: { need_workflow: true, need_multi_text: true },
+          expand: {
+            need_workflow: true,
+            need_multi_text: true,
+            need_user_detail: true,
+          },
         }),
       },
     )

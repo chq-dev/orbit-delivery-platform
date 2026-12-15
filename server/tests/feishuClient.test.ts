@@ -300,3 +300,128 @@ test('飞书项目直连按分页元数据拉取全部工作项，不因服务�
     })
   }
 })
+
+test('飞书项目直连解析当前节点、角色负责人和全部人员，避免关联人被漏掉', async () => {
+  const queryBodies: Array<Record<string, unknown>> = []
+  const server = createServer(async (request, response) => {
+    const body = await readBody(request)
+    if (request.url === '/open_api/rjcloud/work_item/filter') {
+      const typeKey = Array.isArray(body.work_item_type_keys)
+        ? String(body.work_item_type_keys[0])
+        : ''
+      if (typeKey === 'story') {
+        json(response, {
+          data: [
+            { id: 601, name: '需求 A' },
+            { id: 602, name: '需求 B' },
+            { id: 603, name: '需求 C' },
+          ],
+          pagination: { total: 3, has_more: false },
+        })
+      } else {
+        json(response, {
+          data: [],
+          pagination: { total: 0, has_more: false },
+        })
+      }
+      return
+    }
+    if (request.url === '/open_api/rjcloud/work_item/story/query') {
+      queryBodies.push(body)
+      json(response, {
+        data: [
+          {
+            id: 601,
+            name: '需求 A',
+            current_nodes: [{ owners: ['alice'] }],
+            fields: [
+              {
+                field_key: 'role_owners',
+                field_alias: '角色负责人',
+                field_value: [{ role: 'frontDev', owners: ['user-test', 'alice'] }],
+              },
+            ],
+          },
+          {
+            id: 602,
+            name: '需求 B',
+            current_nodes: [{ owners: ['user-test'] }],
+            fields: [
+              {
+                field_key: 'role_owners',
+                field_value: [{ role: 'reporter', owners: ['alice'] }],
+              },
+            ],
+          },
+          {
+            work_item_attribute: {
+              work_item_id: 603,
+              work_item_name: '需求 C',
+              update_time: '2026-12-15T11:23:27+08:00',
+            },
+            work_item_current_node: [
+              { owners: [{ name: '陈华娶', key: 'user-test' }] },
+            ],
+            work_item_fields: [
+              {
+                key: 'current_status_operator',
+                name: '当前负责人',
+                value: [{ name: '陈华娶', key: 'user-test' }],
+              },
+              {
+                key: '0698d183deb535b793fd2f7fc6e62095',
+                name: '全部人员',
+                value: [
+                  { name_cn: '陈华娶', user_key: 'user-test' },
+                  { name_cn: '范起柳', user_key: 'fan-qiliu' },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      return
+    }
+    response.writeHead(404, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ err_msg: `unexpected path ${request.url}` }))
+  })
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address() as AddressInfo
+  const client = new FeishuProjectClient({
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    projectKey: 'rjcloud',
+    accessToken: 'open-api-token',
+    userKey: 'user-test',
+  })
+
+  try {
+    const inbox = await client.fetchInboxItems('story', 'issue', '飞书同步')
+    const items = new Map(inbox.items.map((item) => [item.externalId, item]))
+
+    assert.equal(queryBodies.length, 1)
+    assert.deepEqual(queryBodies[0].expand, {
+      need_workflow: true,
+      need_multi_text: true,
+      need_user_detail: true,
+    })
+
+    const first = items.get('rjcloud:story:601')
+    assert.equal(first?.owner, 'alice')
+    assert.deepEqual(first?.participants?.split(',').sort(), ['alice', 'user-test'])
+
+    const second = items.get('rjcloud:story:602')
+    assert.equal(second?.owner, 'user-test')
+    assert.deepEqual(second?.participants?.split(',').sort(), ['alice', 'user-test'])
+
+    const third = items.get('rjcloud:story:603')
+    assert.equal(third?.title, '需求 C')
+    assert.equal(third?.owner, '陈华娶')
+    assert.equal(third?.participants, '陈华娶,范起柳')
+    assert.notEqual(third?.updatedAt, '2026-12-15T11:23:27+08:00')
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()))
+    })
+  }
+})
