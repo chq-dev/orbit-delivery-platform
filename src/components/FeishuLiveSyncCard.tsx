@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api'
 import {
   discoverLocalFeishuAgentClientId,
+  reconnectLocalFeishuAgent,
   rememberLocalFeishuAgentClientId,
 } from '../localAgentDiscovery'
 import {
@@ -28,7 +29,7 @@ import { useData } from '../store'
 import type { FeishuAgentPairingSummary, Repository } from '../types'
 import { StatusBadge } from './ui'
 
-type BusyAction = 'refresh' | 'path' | 'pairing' | 'login' | 'mcpLogin' | 'sync' | 'rotate' | null
+type BusyAction = 'refresh' | 'path' | 'pairing' | 'reconnect' | 'login' | 'mcpLogin' | 'sync' | 'rotate' | null
 
 function isBasicComponentRepository(repository: Repository): boolean {
   return repository.name.trim().toLowerCase() === 'basic-component-cloud' ||
@@ -116,7 +117,13 @@ export function FeishuLiveSyncCard() {
   )
   const localAgentReachable = Boolean(localFeishuAgentProbe?.reachable)
   const localAgentReachableForSelection = localClientSelected && localAgentReachable
+  const localPairingPending = Boolean(
+    localAgentReachableForSelection && localFeishuAgentProbe?.pendingApproval,
+  )
   const platformHeartbeatStale = localAgentReachableForSelection && !feishuAgent.online
+  const localReconnectRequired = Boolean(
+    localAgentReachableForSelection && (localPairingPending || !feishuAgent.online),
+  )
   const ready = feishuAgent.online && agentConfigured && meegleAuthenticated
   const { platformBaseUrl, downloadBaseUrl } = resolveInstallerUrls()
   const installerUrl = `${downloadBaseUrl}/downloads/install-orbit-agent-macos.sh`
@@ -139,9 +146,11 @@ export function FeishuLiveSyncCard() {
       : '当前 Mac 尚未登记代理'
     : ready
       ? '自动同步就绪'
-      : platformHeartbeatStale
-        ? '本机代理在线 · 平台未连通'
-        : !feishuAgent.online
+      : localPairingPending
+        ? '本机代理在线 · 等待平台批准'
+        : platformHeartbeatStale
+          ? '本机代理在线 · 平台未连通'
+          : !feishuAgent.online
           ? '同步代理离线'
           : !agentConfigured
             ? '等待绑定密钥'
@@ -276,47 +285,77 @@ export function FeishuLiveSyncCard() {
     run('pairing', () => approvePairingRequest(pairing))
 
   const bindCurrentMac = () =>
-    run('pairing', async () => {
-      await setLocalFeishuAgentPairingTarget(platformBaseUrl)
-      const clientId = await discoverLocalFeishuAgentClientId(true)
+    run('reconnect', async () => {
+      let reconnectResult: Awaited<ReturnType<typeof reconnectLocalFeishuAgent>> | undefined
+      try {
+        reconnectResult = await reconnectLocalFeishuAgent()
+      } catch (reconnectError) {
+        const message = reconnectError instanceof Error ? reconnectError.message : String(reconnectError)
+        // Older agents do not expose /reconnect yet. Fall back to the existing
+        // pairing endpoint, which requests a fresh heartbeat through polling.
+        if (!/HTTP 404|not_found/i.test(message)) throw reconnectError
+        await setLocalFeishuAgentPairingTarget(platformBaseUrl)
+      }
+
+      const clientId =
+        reconnectResult?.clientId ||
+        (await discoverLocalFeishuAgentClientId(true))
       if (!clientId) {
         setPairingPanelOpen(true)
         await refreshPairings()
         throw new Error('无法读取当前 Mac 代理的登记信息。若 18787 已被占用但健康检查无响应，请先恢复现有代理，再重试绑定。')
       }
+      rememberLocalFeishuAgentClientId(clientId)
 
-      const existingClient = feishuAgentClients.find((client) => client.clientId === clientId)
-      const alreadyBoundToCurrentPlatform = Boolean(
-        existingClient?.online &&
-          existingClient.health?.config.platformBaseUrl === platformBaseUrl,
+      if (!reconnectResult?.connected || reconnectResult.pendingApproval) {
+        let pairing: FeishuAgentPairingSummary | undefined
+        for (let attempt = 0; attempt < 30; attempt += 1) {
+          const currentPairings = await api.getFeishuAgentPairings()
+          setPairings(currentPairings)
+          pairing = currentPairings.find((item) => item.clientId === clientId)
+          if (pairing) break
+          await new Promise((resolve) => window.setTimeout(resolve, 500))
+        }
+        if (pairing?.status === 'pending') {
+          setPairingPanelOpen(true)
+          await approvePairingRequest(pairing)
+        }
+      }
+
+      for (let attempt = 0; attempt < 16; attempt += 1) {
+        if (attempt === 1 || attempt === 3) {
+          try {
+            reconnectResult = await reconnectLocalFeishuAgent()
+          } catch {
+            // Older agents send their heartbeat on their own polling interval.
+          }
+        }
+        await refreshFeishuAgent(true)
+        const status = await fetchFeishuAgentStatus(clientId).catch(() => undefined)
+        if (status?.online) {
+          await selectFeishuAgentClient(clientId)
+          notify(
+            '当前 Mac 已连接平台',
+            `${status.health?.config.clientName ?? clientId} 已恢复在线，可以继续交付`,
+            'success',
+          )
+          return
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 1_000))
+      }
+
+      const diagnostics = [
+        reconnectResult?.pendingApproval
+          ? `客户端仍在等待平台批准${reconnectResult.verificationCode ? `（校验码 ${reconnectResult.verificationCode}）` : ''}`
+          : '',
+        reconnectResult?.lastHeartbeatError,
+        reconnectResult?.lastPairingError,
+      ].filter(Boolean)
+      throw new Error(
+        diagnostics.length > 0
+          ? `本机代理已运行，但平台仍无法确认在线：${diagnostics.join('；')}`
+          : '本机代理已运行，但平台仍未收到心跳。请检查本机到平台的网络、代理和 TLS 证书后重试。',
       )
-      if (alreadyBoundToCurrentPlatform && existingClient) {
-        rememberLocalFeishuAgentClientId(clientId)
-        await selectFeishuAgentClient(clientId)
-        notify('当前 Mac 已登记', `${existingClient.clientName} 已加入执行客户端列表`)
-        return
-      }
-
-      let pairing: FeishuAgentPairingSummary | undefined
-      let currentPairings: FeishuAgentPairingSummary[] = []
-      for (let attempt = 0; attempt < 30; attempt += 1) {
-        currentPairings = await api.getFeishuAgentPairings()
-        setPairings(currentPairings)
-        pairing = currentPairings.find((item) => item.clientId === clientId)
-        if (pairing) break
-        await new Promise((resolve) => window.setTimeout(resolve, 500))
-      }
-      setPairingPanelOpen(true)
-      if (!pairing) {
-        throw new Error(`本机代理尚未向平台 ${platformBaseUrl} 送达登记申请，请检查 Mac 代理网络后重试。`)
-      }
-      if (pairing.status === 'approved') {
-        rememberLocalFeishuAgentClientId(clientId)
-        await selectFeishuAgentClient(clientId)
-        notify('绑定申请已批准', '当前 Mac 正在领取客户端配置')
-        return
-      }
-      await approvePairingRequest(pairing)
     })
 
   const saveRepoPath = () =>
@@ -490,27 +529,33 @@ export function FeishuLiveSyncCard() {
         <code>平台中转 · 90 秒心跳</code>
       </div>
 
-      {!feishuAgent.online && !feishuAgent.checking && (
+      {(localPairingPending || (!feishuAgent.online && !feishuAgent.checking)) && (
         <div className="feishu-live-offline">
           <WifiOff size={16} />
           <div>
             <strong>
-              {platformHeartbeatStale
-                ? '本机代理在线，但平台未收到心跳'
-                : feishuAgent.lastSeenAt
-                  ? '同步代理暂时离线'
-                  : '尚未收到同步代理心跳'}
+              {localPairingPending
+                ? '本机代理在线，等待平台批准'
+                : platformHeartbeatStale
+                  ? '本机代理在线，但平台未收到心跳'
+                  : feishuAgent.lastSeenAt
+                    ? '同步代理暂时离线'
+                    : '尚未收到同步代理心跳'}
             </strong>
             <p>
-              {platformHeartbeatStale
-                ? localFeishuAgentProbe?.lastHeartbeatError
-                  ? `本机 127.0.0.1:18787 可访问；最近一次上报平台失败：${localFeishuAgentProbe.lastHeartbeatError}`
-                  : '本机 127.0.0.1:18787 可访问，但平台端尚未收到心跳。请检查本机到平台的网络、代理和 TLS 证书。'
-                : localFeishuAgentClientId
-                  ? '已检测到当前 Mac 上的代理。点击“绑定当前 Mac”完成登记。'
-                  : feishuAgent.lastSeenAt
-                    ? `最近心跳：${formatRunTime(feishuAgent.lastSeenAt)}。请确认 launchd 服务仍在运行，恢复后页面会自动上线。`
-                    : '本机代理运行后，点击“绑定当前 Mac”即可在浏览器中登记，无需手动运行 npm 命令。首次使用仍需安装一次 Mac 执行代理；浏览器不能代替 macOS 安装或启动本机程序。'}
+              {localPairingPending
+                ? `本机 127.0.0.1:18787 可访问，但客户端尚未获批${localFeishuAgentProbe?.verificationCode ? `（校验码 ${localFeishuAgentProbe.verificationCode}）` : ''}。点击下方“一键重连当前 Mac”会自动批准绑定并立即触发心跳。`
+                : platformHeartbeatStale
+                  ? localFeishuAgentProbe?.lastHeartbeatError
+                    ? `本机 127.0.0.1:18787 可访问；最近一次上报平台失败：${localFeishuAgentProbe.lastHeartbeatError}。点击下方“一键重连当前 Mac”会立即重试。`
+                    : localFeishuAgentProbe?.lastPairingError
+                      ? `本机 127.0.0.1:18787 可访问；最近一次客户端登记失败：${localFeishuAgentProbe.lastPairingError}。点击下方“一键重连当前 Mac”会立即重试。`
+                      : '本机 127.0.0.1:18787 可访问，但平台端尚未收到心跳。点击下方“一键重连当前 Mac”会立即重试；若仍失败，请检查本机到平台的网络、代理和 TLS 证书。'
+                  : localFeishuAgentClientId
+                    ? '已检测到当前 Mac 上的代理。点击“绑定当前 Mac”完成登记并建立心跳。'
+                    : feishuAgent.lastSeenAt
+                      ? `最近心跳：${formatRunTime(feishuAgent.lastSeenAt)}。请确认 launchd 服务仍在运行，恢复后页面会自动上线。`
+                      : '本机代理运行后，点击“绑定当前 Mac”即可在浏览器中登记，无需手动运行 npm 命令。首次使用仍需安装一次 Mac 执行代理；浏览器不能代替 macOS 安装或启动本机程序。'}
             </p>
           </div>
           {!localFeishuAgentClientId && (
@@ -723,10 +768,18 @@ export function FeishuLiveSyncCard() {
           <RefreshCw size={14} className={busy === 'refresh' || feishuAgent.checking ? 'spin' : ''} />
           重新检测
         </button>
-        {!localClientSelected && (
+        {(!localClientSelected || localReconnectRequired) && (
           <button className="btn btn-primary" onClick={() => void bindCurrentMac()} disabled={busy !== null}>
-            {busy === 'pairing' ? <LoaderCircle size={14} className="spin" /> : <Laptop size={14} />}
-            绑定当前 Mac
+            {busy === 'reconnect'
+              ? <LoaderCircle size={14} className="spin" />
+              : localReconnectRequired
+                ? <RefreshCw size={14} />
+                : <Laptop size={14} />}
+            {busy === 'reconnect'
+              ? '正在重连并检测…'
+              : localReconnectRequired
+                ? '一键重连当前 Mac'
+                : '绑定当前 Mac'}
           </button>
         )}
         <button className="btn btn-secondary" onClick={togglePairingPanel} disabled={busy !== null}>

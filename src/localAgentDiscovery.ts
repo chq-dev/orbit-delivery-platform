@@ -8,8 +8,26 @@ const LOCAL_CLIENT_ID_KEY = 'orbit-feishu-local-agent-client-id'
 export interface LocalFeishuAgentProbe {
   clientId: string
   reachable: true
+  configured?: boolean
+  pendingApproval?: boolean
+  verificationCode?: string
+  platformBaseUrl?: string
   lastHeartbeatAt?: string
   lastHeartbeatError?: string
+  lastPairingError?: string
+}
+
+export interface LocalFeishuAgentReconnectResult {
+  configured: boolean
+  connected: boolean
+  pendingApproval: boolean
+  clientId?: string
+  clientName?: string
+  platformBaseUrl?: string
+  verificationCode?: string
+  lastHeartbeatAt?: string
+  lastHeartbeatError?: string
+  lastPairingError?: string
 }
 
 let cachedClientId: { clientId: string; at: number } | null = null
@@ -40,11 +58,25 @@ export function localAgentProbeFromIdentity(value: unknown): LocalFeishuAgentPro
   const lastHeartbeatError = typeof value.lastHeartbeatError === 'string'
     ? value.lastHeartbeatError.trim() || undefined
     : undefined
+  const lastPairingError = typeof value.lastPairingError === 'string'
+    ? value.lastPairingError.trim() || undefined
+    : undefined
+  const verificationCode = typeof value.verificationCode === 'string'
+    ? value.verificationCode.trim() || undefined
+    : undefined
+  const platformBaseUrl = typeof value.platformBaseUrl === 'string'
+    ? value.platformBaseUrl.trim() || undefined
+    : undefined
   return {
     clientId,
     reachable: true,
+    ...(typeof value.configured === 'boolean' ? { configured: value.configured } : {}),
+    ...(typeof value.pendingApproval === 'boolean' ? { pendingApproval: value.pendingApproval } : {}),
+    ...(verificationCode ? { verificationCode } : {}),
+    ...(platformBaseUrl ? { platformBaseUrl } : {}),
     lastHeartbeatAt,
     lastHeartbeatError,
+    ...(lastPairingError ? { lastPairingError } : {}),
   }
 }
 
@@ -127,6 +159,39 @@ export async function discoverLocalFeishuAgentClientId(forceProbe = false): Prom
     return cachedClientId.clientId
   }
   return (await probeLocalFeishuAgent(forceProbe))?.clientId
+}
+
+export async function reconnectLocalFeishuAgent(): Promise<LocalFeishuAgentReconnectResult> {
+  let response: Response
+  try {
+    response = await fetch('http://127.0.0.1:18787/reconnect', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(20_000),
+    })
+  } catch {
+    throw new Error('无法连接本机代理，请先启动 Orbit 飞书客户端代理后重试')
+  }
+  const payload = await response.json().catch(() => null) as
+    | (LocalFeishuAgentReconnectResult & { ok?: boolean; error?: string; message?: string })
+    | null
+  if (!response.ok || payload?.ok !== true) {
+    throw new Error(payload?.message || payload?.error || `本机代理重连失败（HTTP ${response.status}）`)
+  }
+  return {
+    configured: payload.configured === true,
+    connected: payload.connected === true,
+    pendingApproval: payload.pendingApproval === true,
+    clientId: payload.clientId,
+    clientName: payload.clientName,
+    platformBaseUrl: payload.platformBaseUrl,
+    verificationCode: payload.verificationCode,
+    lastHeartbeatAt: payload.lastHeartbeatAt,
+    lastHeartbeatError: payload.lastHeartbeatError,
+    lastPairingError: payload.lastPairingError,
+  }
 }
 
 export function rememberLocalFeishuAgentClientId(clientId: string): void {

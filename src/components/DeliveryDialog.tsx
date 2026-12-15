@@ -1524,7 +1524,11 @@ export function DeliveryDialog({
                   ? '正在检测 Mac 代理并决定执行位置'
                   : serverExecution
                     ? !macAgentReady
-                      ? 'Mac 代理未就绪，将使用服务器临时检出'
+                      ? !selectedFeishuAgentClientId && localFeishuAgentClientId
+                        ? '检测到当前 Mac 代理，但尚未完成平台绑定；请到账号中心点击“一键重连当前 Mac”'
+                        : localAgent.error
+                          ? `Mac 代理未就绪：${localAgent.error}；可到账号中心点击“一键重连当前 Mac”`
+                          : 'Mac 代理未就绪，将使用服务器临时检出'
                       : 'Mac 没有找到仓库，将使用服务器临时检出'
                     : effectiveLocalPath
                       ? '已配置 Mac 仓库路径，默认直接使用现有工作区；没有路径时自动回退到服务器临时检出'

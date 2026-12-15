@@ -61,3 +61,31 @@ test('本机代理探测保留平台心跳失败诊断', () => {
     },
   )
 })
+
+test('本机代理探测保留待批准客户端和校验码', () => {
+  assert.deepEqual(
+    localAgentProbeFromIdentity({
+      ok: true,
+      configured: true,
+      clientId: 'client-pending',
+      clientName: 'shinyadeMini.lan',
+      platformBaseUrl: 'https://orbit.example.com',
+      pendingApproval: true,
+      verificationCode: 'E85B-8057-385F',
+      lastHeartbeatAt: '2026-12-15T02:30:00.000Z',
+      lastHeartbeatError: 'fetch failed',
+      lastPairingError: 'waiting for approval',
+    }),
+    {
+      clientId: 'client-pending',
+      reachable: true,
+      configured: true,
+      pendingApproval: true,
+      verificationCode: 'E85B-8057-385F',
+      platformBaseUrl: 'https://orbit.example.com',
+      lastHeartbeatAt: '2026-12-15T02:30:00.000Z',
+      lastHeartbeatError: 'fetch failed',
+      lastPairingError: 'waiting for approval',
+    },
+  )
+})

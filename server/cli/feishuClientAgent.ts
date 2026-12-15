@@ -294,7 +294,7 @@ let running = false
 let lastRun: LastRun | null = null
 let deliveryJob: LocalDeliveryJob | null = null
 let deliveryAbortController: AbortController | null = null
-let heartbeatInFlight = false
+let heartbeatPromise: Promise<boolean> | null = null
 let pairingInFlight = false
 let pairingPollQueued = false
 let meegleSetupInFlight = false
@@ -875,7 +875,7 @@ async function currentHealth(): Promise<{
   const codexBinary = resolveCodexBinary()
   return {
     ok: true,
-    version: 17,
+    version: 18,
     config: {
       ...publicFeishuAgentConfig(config),
       ...(pendingPairing
@@ -914,6 +914,37 @@ async function currentHealth(): Promise<{
       available: Boolean(codexBinary),
       path: codexBinary,
     },
+  }
+}
+
+function localConnectionSnapshot(): {
+  configured: boolean
+  connected: boolean
+  pendingApproval: boolean
+  clientId?: string
+  clientName?: string
+  platformBaseUrl?: string
+  verificationCode?: string
+  lastHeartbeatAt?: string
+  lastHeartbeatError?: string
+  lastPairingError?: string
+} {
+  const config = readConfig()
+  const pendingPairing =
+    existsSync(pairingStatePath) ? readPendingAgentPairing() : undefined
+  return {
+    configured: Boolean(config),
+    connected: Boolean(config && lastHeartbeatAt && !lastHeartbeatError),
+    pendingApproval: Boolean(pendingPairing),
+    clientId: config?.clientId ?? pendingPairing?.clientId,
+    clientName: config?.clientName ?? pendingPairing?.clientName,
+    platformBaseUrl: config?.platformBaseUrl ?? pendingPairing?.platformBaseUrl,
+    ...(pendingPairing
+      ? { verificationCode: pairingVerificationCode(pendingPairing.publicKey) }
+      : {}),
+    ...(lastHeartbeatAt ? { lastHeartbeatAt } : {}),
+    ...(lastHeartbeatError ? { lastHeartbeatError } : {}),
+    ...(lastPairingError ? { lastPairingError } : {}),
   }
 }
 
@@ -2063,71 +2094,75 @@ function runningCommandIds(): string[] {
   return [...ids]
 }
 
-async function sendHeartbeat(): Promise<void> {
-  if (heartbeatInFlight) return
-  const config = readConfig()
-  if (!config) return
-  heartbeatInFlight = true
-  try {
-    const response = await postAgentJson(
-      config,
-      '/api/integrations/feishu/agent/heartbeat',
-      {
-        clientId: config.clientId,
-        clientName: config.clientName,
-        machineName: hostname(),
-        health: await currentHealth(),
-        runningCommandIds: runningCommandIds(),
-      },
-    )
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}：${await responseMessage(response)}`)
-    }
-    lastHeartbeatAt = new Date().toISOString()
-    if (lastHeartbeatError) {
-      console.log('平台代理心跳已恢复')
-      lastHeartbeatError = ''
-    }
-    const payload = (await response.json().catch(() => null)) as
-      | { commands?: unknown }
-      | null
-    const commands = Array.isArray(payload?.commands) ? payload.commands : []
-    for (const command of commands) {
-      if (!isRecord(command)) continue
-      const id = text(command.id)
-      const type = text(command.type)
-      if (
-        !id ||
-        (type !== 'login_start' &&
-          type !== 'feishu_mcp_login_start' &&
-          type !== 'sync' &&
-          type !== 'rotate_token' &&
-          type !== 'configure_repo_paths' &&
-          type !== 'delivery_start' &&
-          type !== 'build_job_read' &&
-          type !== 'build_trigger' &&
-          type !== 'build_status_read' &&
-          type !== 'local_build_upload')
-      ) {
-        continue
+function sendHeartbeat(): Promise<boolean> {
+  if (heartbeatPromise) return heartbeatPromise
+  heartbeatPromise = (async () => {
+    const config = readConfig()
+    if (!config) return false
+    try {
+      const response = await postAgentJson(
+        config,
+        '/api/integrations/feishu/agent/heartbeat',
+        {
+          clientId: config.clientId,
+          clientName: config.clientName,
+          machineName: hostname(),
+          health: await currentHealth(),
+          runningCommandIds: runningCommandIds(),
+        },
+      )
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}：${await responseMessage(response)}`)
       }
-      if (deliveryJob?.commandId === id) {
-        scheduleDeliveryProgress(deliveryJob)
-        continue
+      lastHeartbeatAt = new Date().toISOString()
+      if (lastHeartbeatError) {
+        console.log('平台代理心跳已恢复')
+        lastHeartbeatError = ''
       }
-      if (activeCommandIds.has(id)) continue
-      activeCommandIds.add(id)
-      void executeCommand({ id, type, payload: command.payload })
+      const payload = (await response.json().catch(() => null)) as
+        | { commands?: unknown }
+        | null
+      const commands = Array.isArray(payload?.commands) ? payload.commands : []
+      for (const command of commands) {
+        if (!isRecord(command)) continue
+        const id = text(command.id)
+        const type = text(command.type)
+        if (
+          !id ||
+          (type !== 'login_start' &&
+            type !== 'feishu_mcp_login_start' &&
+            type !== 'sync' &&
+            type !== 'rotate_token' &&
+            type !== 'configure_repo_paths' &&
+            type !== 'delivery_start' &&
+            type !== 'build_job_read' &&
+            type !== 'build_trigger' &&
+            type !== 'build_status_read' &&
+            type !== 'local_build_upload')
+        ) {
+          continue
+        }
+        if (deliveryJob?.commandId === id) {
+          scheduleDeliveryProgress(deliveryJob)
+          continue
+        }
+        if (activeCommandIds.has(id)) continue
+        activeCommandIds.add(id)
+        void executeCommand({ id, type, payload: command.payload })
+      }
+      return true
+    } catch (error) {
+      const message = describeFetchError(error)
+      if (message !== lastHeartbeatError) {
+        console.error(`平台代理心跳失败：${message}`)
+        lastHeartbeatError = message
+      }
+      return false
     }
-  } catch (error) {
-    const message = describeFetchError(error)
-    if (message !== lastHeartbeatError) {
-      console.error(`平台代理心跳失败：${message}`)
-      lastHeartbeatError = message
-    }
-  } finally {
-    heartbeatInFlight = false
-  }
+  })().finally(() => {
+    heartbeatPromise = null
+  })
+  return heartbeatPromise
 }
 
 async function pollPendingLogin(): Promise<void> {
@@ -2397,17 +2432,21 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     return
   }
   if (request.method === 'GET' && path === '/identity') {
-    const config = readConfig()
-    const pendingPairing =
-      !config && existsSync(pairingStatePath) ? readPendingAgentPairing() : undefined
-    sendJson(response, 200, {
-      ok: true,
-      configured: Boolean(config),
-      clientId: config?.clientId ?? pendingPairing?.clientId,
-      clientName: config?.clientName ?? pendingPairing?.clientName,
-      lastHeartbeatAt: lastHeartbeatAt || undefined,
-      lastHeartbeatError: lastHeartbeatError || undefined,
-    })
+    sendJson(response, 200, { ok: true, ...localConnectionSnapshot() })
+    return
+  }
+  if (request.method === 'POST' && path === '/reconnect') {
+    const origin = text(request.headers.origin)
+    if (!isLoopbackRequest(request) || !allowedOrigins.has(origin)) {
+      sendJson(response, 403, { ok: false, error: '一键重连仅允许已授权的本机页面发起' })
+      return
+    }
+    await readBody(request)
+    if (!readConfig() || existsSync(pairingStatePath)) {
+      await pollAgentPairing()
+    }
+    if (readConfig()) await sendHeartbeat()
+    sendJson(response, 200, { ok: true, ...localConnectionSnapshot() })
     return
   }
   if (request.method === 'POST' && path === '/pairing/target') {
