@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto'
 import type { DefectResolution, Priority, WorkItemType } from '../domain/types.js'
 import { nowIso } from '../domain/time.js'
 
-const DEFAULT_PAGE_SIZE = 200
-const MAX_PAGES = 20
+const DEFAULT_PAGE_SIZE = 50
+const MAX_PAGES = 200
 const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000
 
 interface TokenCacheEntry {
@@ -136,6 +136,39 @@ function extractItems(payload: unknown): unknown[] {
     if (Array.isArray(value)) return value
   }
   return []
+}
+
+interface FeishuPage {
+  items: unknown[]
+  hasMore?: boolean
+  total?: number
+  pageSize?: number
+  nextPageNum?: number
+}
+
+function optionalNumber(value: unknown): number | undefined {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function extractPage(payload: unknown): FeishuPage {
+  const data = unwrapData(payload)
+  const record = isRecord(data) ? data : {}
+  const pagination = isRecord(record.pagination)
+    ? record.pagination
+    : isRecord(record.page_info)
+      ? record.page_info
+      : {}
+  const hasMoreValue = pagination.has_more ?? record.has_more
+  return {
+    items: extractItems(payload),
+    ...(typeof hasMoreValue === 'boolean' ? { hasMore: hasMoreValue } : {}),
+    total: optionalNumber(pagination.total ?? pagination.total_count ?? record.total),
+    pageSize: optionalNumber(pagination.page_size ?? record.page_size),
+    nextPageNum: optionalNumber(
+      pagination.next_page_num ?? pagination.next_page_number ?? record.next_page_num,
+    ),
+  }
 }
 
 function collectNamedArrays(value: unknown, name: string, output: unknown[] = []): unknown[] {
@@ -532,7 +565,7 @@ export class FeishuProjectClient {
     }
   }
 
-  private async listWorkItemPage(typeKey: string, pageNum: number): Promise<unknown[]> {
+  private async listWorkItemPage(typeKey: string, pageNum: number): Promise<FeishuPage> {
     const payload = await this.authorizedRequest(
       `/open_api/${encodeURIComponent(this.config.projectKey)}/work_item/filter`,
       {
@@ -544,7 +577,7 @@ export class FeishuProjectClient {
         }),
       },
     )
-    return extractItems(payload)
+    return extractPage(payload)
   }
 
   private async queryWorkItems(typeKey: string, ids: string[]): Promise<unknown[]> {
@@ -565,10 +598,30 @@ export class FeishuProjectClient {
 
   private async listWorkItems(typeKey: string): Promise<unknown[]> {
     const summaries: unknown[] = []
-    for (let page = 1; page <= MAX_PAGES; page += 1) {
-      const rows = await this.listWorkItemPage(typeKey, page)
-      summaries.push(...rows)
-      if (rows.length < DEFAULT_PAGE_SIZE) break
+    const seenIds = new Set<string>()
+    let pageNum = 1
+    for (let requestCount = 1; requestCount <= MAX_PAGES; requestCount += 1) {
+      const page = await this.listWorkItemPage(typeKey, pageNum)
+      if (page.items.length === 0) break
+
+      const before = summaries.length
+      for (const row of page.items) {
+        const id = isRecord(row) ? recordId(row) : ''
+        if (id && seenIds.has(id)) continue
+        if (id) seenIds.add(id)
+        summaries.push(row)
+      }
+      // A server that ignores page_num commonly repeats the first page. Stop instead of looping.
+      if (summaries.length === before) break
+      if (page.hasMore === false) break
+      if (page.total !== undefined && summaries.length >= page.total) break
+
+      const nextPageNum = page.nextPageNum
+      if (nextPageNum !== undefined && nextPageNum > pageNum) {
+        pageNum = nextPageNum
+      } else {
+        pageNum += 1
+      }
     }
 
     const details: unknown[] = []

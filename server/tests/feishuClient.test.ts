@@ -232,3 +232,71 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
     })
   }
 })
+
+test('飞书项目直连按分页元数据拉取全部工作项，不因服务端限制单页条数而截断', async () => {
+  const storyPages: number[] = []
+  const server = createServer(async (request, response) => {
+    const body = await readBody(request)
+    if (request.url === '/open_api/rjcloud/work_item/filter') {
+      const typeKey = Array.isArray(body.work_item_type_keys)
+        ? String(body.work_item_type_keys[0])
+        : ''
+      if (typeKey === 'story') {
+        const pageNum = Number(body.page_num)
+        storyPages.push(pageNum)
+        const workItems = pageNum === 1
+          ? [
+              { id: 301, name: '分页需求 A' },
+              { id: 302, name: '分页需求 B' },
+            ]
+          : [{ id: 303, name: '分页需求 C' }]
+        json(response, {
+          data: {
+            work_item_list: workItems,
+            pagination: {
+              total: 3,
+              page_size: 20,
+              page_num: pageNum,
+              has_more: pageNum === 1,
+            },
+          },
+        })
+        return
+      }
+      json(response, {
+        data: { work_item_list: [], pagination: { total: 0, has_more: false } },
+      })
+      return
+    }
+    if (request.url === '/open_api/rjcloud/work_item/story/query') {
+      json(response, { data: { work_items: [] } })
+      return
+    }
+    response.writeHead(404, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ err_msg: `unexpected path ${request.url}` }))
+  })
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address() as AddressInfo
+  const client = new FeishuProjectClient({
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    projectKey: 'rjcloud',
+    accessToken: 'open-api-token',
+    userKey: 'user-test',
+  })
+
+  try {
+    const inbox = await client.fetchInboxItems('story', 'issue', '飞书同步')
+    assert.deepEqual(storyPages, [1, 2])
+    assert.equal(inbox.fetched, 3)
+    assert.equal(inbox.skipped, 0)
+    assert.deepEqual(
+      inbox.items.map((item) => item.externalId),
+      ['rjcloud:story:301', 'rjcloud:story:302', 'rjcloud:story:303'],
+    )
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()))
+    })
+  }
+})
