@@ -66,6 +66,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function isFeishuAgentBridgeStatus(value: unknown): value is FeishuAgentBridgeStatus {
+  return (
+    isRecord(value) &&
+    typeof value.online === 'boolean' &&
+    Array.isArray(value.clients)
+  )
+}
+
+function isLocalAgentHealth(value: unknown): value is FeishuClientAgentHealth {
+  return (
+    isRecord(value) &&
+    value.ok === true &&
+    isRecord(value.config) &&
+    isRecord(value.meegle)
+  )
+}
+
 function apiErrorMessage(payload: ApiResponse | null, status: number): string {
   if (typeof payload?.error === 'string') return payload.error
   if (payload?.error?.message) return payload.error.message
@@ -158,6 +175,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     | null
   if (!response.ok || payload?.ok === false) {
     throw new Error(apiErrorMessage(payload, response.status))
+  }
+  if (payload === null) {
+    throw new Error('平台返回了空响应，请刷新页面后重试')
   }
   return payload as T
 }
@@ -360,38 +380,51 @@ export async function probeLocalDeliveryAgent(
       error: '请先选择执行客户端',
     }
   }
-  try {
-    const query = `?clientId=${encodeURIComponent(clientId)}`
-    const [status, platform] = await Promise.all([
-      request<FeishuAgentBridgeStatus>(`/integrations/feishu/agent/status${query}`),
-      request<{ deliveryContractVersion?: number }>('/health'),
-    ])
-    const health: FeishuClientAgentHealth | undefined = status.health
-    const platformReady = Number(platform.deliveryContractVersion) >= 4
-    return {
-      online: status.online,
-      platformReady,
-      configured: Boolean(health?.config?.configured),
-      meegleAuthenticated: Boolean(health?.meegle?.authenticated),
-      codexAvailable: Boolean(health?.codex?.available),
-      platformBaseUrl: health?.config?.platformBaseUrl,
-      repoPaths: health?.config?.repoPaths ?? {},
-      error: !platformReady
-        ? '平台服务端仍是旧版本，请部署新服务端后重试'
-        : status.online
-          ? undefined
-          : '本机代理心跳已超过 90 秒未上报',
-    }
-  } catch (error) {
-    return {
-      online: false,
-      platformReady: false,
-      configured: false,
-      meegleAuthenticated: false,
-      codexAvailable: false,
-      repoPaths: {},
-      error: error instanceof Error ? error.message : '无法读取平台代理状态',
-    }
+  const query = `?clientId=${encodeURIComponent(clientId)}`
+  const [statusResult, platformResult, localHealthResult] = await Promise.allSettled([
+    request<unknown>(`/integrations/feishu/agent/status${query}`),
+    request<unknown>('/health'),
+    requestLocalAgent<unknown>('/health', undefined, 5_000),
+  ])
+  const status =
+    statusResult.status === 'fulfilled' && isFeishuAgentBridgeStatus(statusResult.value)
+      ? statusResult.value
+      : undefined
+  const platform =
+    platformResult.status === 'fulfilled' && isRecord(platformResult.value)
+      ? platformResult.value
+      : undefined
+  const localHealth =
+    localHealthResult.status === 'fulfilled' && isLocalAgentHealth(localHealthResult.value)
+      ? localHealthResult.value
+      : undefined
+  const localClientId =
+    typeof localHealth?.config.clientId === 'string'
+      ? localHealth.config.clientId.trim()
+      : undefined
+  const localClientMatches = Boolean(localClientId && localClientId === clientId)
+  const health = localClientMatches ? localHealth : status?.health
+  const platformReady = Number(platform?.deliveryContractVersion) >= 4
+  const runtimeError =
+    !localClientMatches && statusResult.status === 'rejected'
+      ? statusResult.reason
+      : undefined
+  const error = !platformReady
+    ? '平台服务端仍是旧版本，请部署新服务端后重试'
+    : localClientMatches || status?.online
+      ? undefined
+      : runtimeError instanceof Error
+        ? runtimeError.message
+        : '本机代理心跳已超过 90 秒未上报'
+  return {
+    online: localClientMatches || Boolean(status?.online),
+    platformReady,
+    configured: Boolean(health?.config?.configured),
+    meegleAuthenticated: Boolean(health?.meegle?.authenticated),
+    codexAvailable: Boolean(health?.codex?.available),
+    platformBaseUrl: health?.config?.platformBaseUrl,
+    repoPaths: health?.config?.repoPaths ?? {},
+    error,
   }
 }
 

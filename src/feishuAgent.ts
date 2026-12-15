@@ -9,6 +9,10 @@ import type {
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api'
 const LOCAL_AGENT_BASE = 'http://127.0.0.1:18787'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -24,6 +28,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok || payload?.ok === false) {
     throw new Error(payload?.error?.message || `代理请求失败（HTTP ${response.status}）`)
   }
+  if (payload === null) {
+    throw new Error('平台返回了空响应，请刷新页面后重试')
+  }
   return payload as T
 }
 
@@ -31,7 +38,11 @@ export async function fetchFeishuAgentStatus(
   clientId?: string,
 ): Promise<FeishuAgentBridgeStatus> {
   const query = clientId ? `?clientId=${encodeURIComponent(clientId)}` : ''
-  return request<FeishuAgentBridgeStatus>(`/integrations/feishu/agent/status${query}`)
+  const status = await request<unknown>(`/integrations/feishu/agent/status${query}`)
+  if (!isRecord(status) || typeof status.online !== 'boolean' || !Array.isArray(status.clients)) {
+    throw new Error('平台返回的执行客户端状态格式不正确，请刷新页面后重试')
+  }
+  return status as unknown as FeishuAgentBridgeStatus
 }
 
 export async function enqueueFeishuAgentCommand(
@@ -72,6 +83,9 @@ async function requestLocalAgent<T>(path: string, init?: RequestInit): Promise<T
       throw new Error('当前 Mac 代理版本过旧，请更新并重启代理后再绑定线上服务')
     }
     throw new Error(payload?.message || payload?.error || `本机代理请求失败（HTTP ${response.status}）`)
+  }
+  if (payload === null) {
+    throw new Error('本机代理返回了空响应，请重启代理后重试')
   }
   return payload as T
 }
