@@ -1056,32 +1056,48 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const syncFeishu = useCallback(async () => {
     try {
-      const health = await refreshFeishuAgent(true)
-      if (health?.config.configured) return await syncFeishuAgent(true)
-
-      if (
+      const directSync =
         feishuIntegration.connected &&
         (feishuIntegration.authMode === 'token' || feishuIntegration.authMode === 'plugin')
-      ) {
-        const result = await api.syncFeishu()
-        await reload(true)
-        await refreshWorkItems(true).catch(() => undefined)
-        await refreshFeishuSnapshot().catch(() => undefined)
-        notify(
-          '飞书工作项已同步',
-          result.skipped > 0 ? `${result.message}，${result.skipped} 条已跳过` : result.message,
-        )
-        return result
+      const health = await refreshFeishuAgent(true)
+      const agentSyncReady = Boolean(health?.config.configured && health.meegle.authenticated)
+
+      if (directSync) {
+        try {
+          const result = await api.syncFeishu()
+          await reload(true)
+          await refreshWorkItems(true).catch(() => undefined)
+          await refreshFeishuSnapshot().catch(() => undefined)
+          notify(
+            '飞书工作项已同步',
+            result.skipped > 0 ? `${result.message}，${result.skipped} 条已跳过` : result.message,
+          )
+          return result
+        } catch (directError) {
+          if (!agentSyncReady) throw directError
+          notify(
+            '服务端认证同步失败，已切换本机代理',
+            directError instanceof Error ? directError.message : '正在使用 Meegle CLI 重试同步',
+            'warning',
+          )
+        }
+      }
+
+      if (agentSyncReady) {
+        return await syncFeishuAgent(true)
       }
 
       if (health && !health.config.configured) {
         throw new Error('本机代理尚未绑定平台，请到账号中心“添加执行客户端”完成登记')
       }
-      if (health && health.meegle.available && !health.meegle.authenticated) {
+      if (health?.config.configured && !health.meegle.available) {
+        throw new Error('本机未安装 Meegle CLI；也可以在上述同步卡片中配置 Plugin 或 OpenAPI Token')
+      }
+      if (health?.config.configured && health.meegle.available && !health.meegle.authenticated) {
         throw new Error('Meegle 尚未登录，请先完成页面中的飞书设备授权')
       }
       throw new Error(
-        '未检测到本机飞书同步代理。请先在账号中心查看客户端安装方式并完成平台绑定；旧快照不会再被当作实时同步结果',
+        '未检测到可用的飞书同步方式。请配置 Plugin ID / Secret、OpenAPI 访问 Token，或在账号中心绑定本机代理',
       )
     } catch (error) {
       reportApiError('飞书工作项同步失败', error)

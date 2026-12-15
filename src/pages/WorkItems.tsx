@@ -24,6 +24,7 @@ import {
   Workflow,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { FeishuDirectAuthDialog } from '../components/FeishuDirectAuthDialog'
 import { FeishuImportDialog } from '../components/FeishuImportDialog'
 import { FeishuLiveSyncCard } from '../components/FeishuLiveSyncCard'
 import { RuijieBugImportDialog } from '../components/RuijieBugImportDialog'
@@ -107,6 +108,7 @@ export function WorkItems({
   const [importMode, setImportMode] = useState<WorkItemType>('requirement')
   const [importOpen, setImportOpen] = useState(false)
   const [ruijieOpen, setRuijieOpen] = useState(false)
+  const [directAuthOpen, setDirectAuthOpen] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
   const [meegleSetupBusy, setMeegleSetupBusy] = useState(false)
   const [meegleChallenge, setMeegleChallenge] = useState<FeishuLoginChallenge>()
@@ -742,6 +744,10 @@ export function WorkItems({
         open={ruijieOpen}
         onClose={() => setRuijieOpen(false)}
       />
+      <FeishuDirectAuthDialog
+        open={directAuthOpen}
+        onClose={() => setDirectAuthOpen(false)}
+      />
 
       <Modal
         open={guideOpen}
@@ -819,6 +825,26 @@ npm run sync:feishu:watch`}
               </div>
             </div>
           </Field>
+          <Field label="方案 C：服务端 Plugin / OpenAPI Token 认证">
+            <div className="credential-note">
+              <ShieldCheck size={16} />
+              <div>
+                <p>
+                  如果平台服务器能访问 project.feishu.cn，可直接使用 Plugin ID / Secret 长期认证，
+                  或使用从 <code>/open_api</code> 请求中获取的 OpenAPI 访问 Token。凭证会加密保存在服务端。
+                </p>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    setGuideOpen(false)
+                    setDirectAuthOpen(true)
+                  }}
+                >
+                  <ShieldCheck size={14} /> 配置服务端认证
+                </button>
+              </div>
+            </div>
+          </Field>
           <div className="credential-note">
             <ShieldCheck size={16} />
             <div>
@@ -829,7 +855,7 @@ npm run sync:feishu:watch`}
               </p>
             </div>
           </div>
-          <Field label="方案 C：命令行常驻同步（备选）">
+          <Field label="方案 D：命令行常驻同步（备选）">
             <div className="credential-note">
               <Terminal size={16} />
               <div>

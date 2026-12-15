@@ -308,6 +308,22 @@ Meegle CLI 同步器或本机代理心跳完成；MCP 返回内容也不能作�
 错误重试 3 次，页面只展示精简原因和 `LogID`，不再显示整段原始 JSON。可用
 `MEEGLE_RETRY_ATTEMPTS`（1–5）和 `MEEGLE_RETRY_DELAY_MS` 调整重试次数与首次等待时间。
 
+### 服务端直连认证（Plugin / OpenAPI Token）
+
+「需求与缺陷」页面的飞书实时同步卡片提供两种服务端直连认证，可在不依赖 Meegle CLI 的情况下
+同步 `story` 和 `issue`：
+
+1. **Plugin ID / Secret**：适合长期部署。填写飞书项目开放平台的 Plugin ID、Plugin Secret 和
+   OpenAPI User Key，平台会使用 `/open_api/authen/plugin_token` 换取短期 Token 并缓存，
+   Secret 只以 AES-256-GCM 加密形式保存在服务端。
+2. **OpenAPI 访问 Token**：适合临时排障或已有稳定 Token 的场景。从已登录飞书项目页面的
+   `/open_api` 请求头复制 `X-Plugin-Token`，如有 `X-User-Key` 一并填写。抓包 Token 通常会过期，
+   过期后需要在页面重新更新。
+
+两种方式都会先用项目详情和工作项类型元数据校验权限，成功后由 `POST /api/integrations/feishu/sync`
+同步需求与缺陷。页面会优先使用已配置的服务端认证；未配置时才回退到在线本机代理的 Meegle CLI。
+凭证不会回显到浏览器，浏览器只提交一次明文并读取脱敏后的状态。
+
 ### 命令行/常驻同步（备选）
 
 如果平台服务器不能直接访问 `project.feishu.cn`，不要在前端直连飞书，也不要把抓包 Token 放到浏览器。请在**能访问飞书的机器**上运行外部同步器：

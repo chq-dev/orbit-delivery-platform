@@ -27,6 +27,7 @@ import {
 } from '../feishuAgent'
 import { useData } from '../store'
 import type { FeishuAgentPairingSummary, Repository } from '../types'
+import { FeishuDirectAuthDialog } from './FeishuDirectAuthDialog'
 import { StatusBadge } from './ui'
 
 type BusyAction = 'refresh' | 'path' | 'pairing' | 'reconnect' | 'login' | 'mcpLogin' | 'sync' | 'rotate' | null
@@ -72,6 +73,7 @@ function formatRunTime(value: string | undefined): string {
 export function FeishuLiveSyncCard() {
   const {
     repositories,
+    feishuIntegration,
     feishuAgent,
     feishuAgentClients,
     selectedFeishuAgentClientId,
@@ -84,6 +86,7 @@ export function FeishuLiveSyncCard() {
     saveFeishuAgentRepoPaths,
     selectFeishuAgentClient,
     beginFeishuAgentLogin,
+    syncFeishu,
     syncFeishuAgent,
     rotateFeishuSyncToken,
     notify,
@@ -95,6 +98,7 @@ export function FeishuLiveSyncCard() {
   const [pairingPanelOpen, setPairingPanelOpen] = useState(false)
   const [pairingBusyClientId, setPairingBusyClientId] = useState('')
   const [pairingsRefreshing, setPairingsRefreshing] = useState(false)
+  const [directAuthOpen, setDirectAuthOpen] = useState(false)
   const [mcpLoginCommand, setMcpLoginCommand] = useState<{
     id: string
     clientId: string
@@ -124,7 +128,13 @@ export function FeishuLiveSyncCard() {
   const localReconnectRequired = Boolean(
     localAgentReachableForSelection && (localPairingPending || !feishuAgent.online),
   )
-  const ready = feishuAgent.online && agentConfigured && meegleAuthenticated
+  const directAuthMode =
+    feishuIntegration.authMode === 'plugin' || feishuIntegration.authMode === 'token'
+      ? feishuIntegration.authMode
+      : undefined
+  const directSyncReady = Boolean(feishuIntegration.connected && directAuthMode)
+  const agentSyncReady = feishuAgent.online && agentConfigured && meegleAuthenticated
+  const ready = directSyncReady || agentSyncReady
   const { platformBaseUrl, downloadBaseUrl } = resolveInstallerUrls()
   const installerUrl = `${downloadBaseUrl}/downloads/install-orbit-agent-macos.sh`
   const installCommand =
@@ -134,13 +144,26 @@ export function FeishuLiveSyncCard() {
   const meegleInstallCommand =
     'npm install -g @lark-project/meegle@1.0.27 && meegle config set host project.feishu.cn'
   const lastRun = health?.lastRun
-  const lastRunFailed = lastRun?.status === 'failed'
-  const status = selectedFeishuAgentClientId && ready
+  const directSyncFailed = feishuIntegration.lastSyncStatus === 'failed'
+  const lastRunFailed = directAuthMode
+    ? directSyncFailed
+    : lastRun?.status === 'failed' || directSyncFailed
+  const lastRunAt = directAuthMode
+    ? feishuIntegration.lastSyncAt ?? lastRun?.at
+    : lastRun?.at ?? feishuIntegration.lastSyncAt
+  const lastRunError = directAuthMode
+    ? feishuIntegration.lastSyncMessage
+    : lastRun?.error ?? feishuIntegration.lastSyncMessage
+  const status = ready
     ? 'active'
     : selectedFeishuAgentClientId && feishuAgent.online && agentConfigured
       ? 'pending'
       : 'warning'
-  const statusLabel = !selectedFeishuAgentClientId
+  const statusLabel = directSyncReady
+    ? directAuthMode === 'plugin'
+      ? 'Plugin 认证就绪'
+      : 'OpenAPI Token 就绪'
+    : !selectedFeishuAgentClientId
     ? localFeishuAgentClientId
       ? '未选择执行客户端'
       : '当前 Mac 尚未登记代理'
@@ -387,7 +410,7 @@ export function FeishuLiveSyncCard() {
     setMcpLoginCommand({ id: command.id, clientId })
     notify('请在执行客户端完成飞书登录', '系统会在所选客户端打开飞书授权流程；完成后页面会自动更新状态', 'info')
   })
-  const sync = () => run('sync', () => syncFeishuAgent(true))
+  const sync = () => run('sync', () => (directSyncReady ? syncFeishu() : syncFeishuAgent(true)))
   const rotate = () =>
     run('rotate', async () => {
       if (!window.confirm('确认轮换平台同步密钥？旧密钥会立即失效。')) return
@@ -401,7 +424,7 @@ export function FeishuLiveSyncCard() {
           <span className="feishu-live-icon"><Laptop size={17} /></span>
           <div>
             <h2>飞书实时同步</h2>
-            <p>可从任意页面选择在线执行客户端；代理通过平台心跳领取自己的任务，从已登录的 Meegle CLI 拉取需求和缺陷并写入平台。</p>
+            <p>支持服务端 Plugin ID / Secret 或 OpenAPI 访问 Token 直连，也可由在线代理通过已登录的 Meegle CLI 拉取需求和缺陷。</p>
           </div>
         </div>
         <StatusBadge status={status} label={statusLabel} />
@@ -448,9 +471,23 @@ export function FeishuLiveSyncCard() {
 
       <div className="feishu-live-meta">
         <span>
+          <small>认证方式</small>
+          <strong className={directSyncReady || meegleAuthenticated ? 'is-ok' : 'is-warn'}>
+            {directAuthMode === 'plugin'
+              ? 'Plugin ID / Secret'
+              : directAuthMode === 'token'
+                ? 'OpenAPI 访问 Token'
+                : meegleAuthenticated
+                  ? 'Meegle CLI'
+                  : '未配置'}
+          </strong>
+        </span>
+        <span>
           <small>执行客户端</small>
-          <strong className={feishuAgent.online ? 'is-ok' : 'is-warn'}>
-            {feishuAgent.checking
+          <strong className={directAuthMode || feishuAgent.online ? 'is-ok' : 'is-warn'}>
+            {directAuthMode
+              ? '服务端直连，无需执行客户端'
+              : feishuAgent.checking
               ? '检测中…'
               : feishuAgent.online
                 ? selectedClient
@@ -463,8 +500,10 @@ export function FeishuLiveSyncCard() {
         </span>
         <span>
           <small>Meegle 登录</small>
-          <strong className={meegleAuthenticated ? 'is-ok' : 'is-warn'}>
-            {!health?.meegle.available
+          <strong className={directAuthMode || meegleAuthenticated ? 'is-ok' : 'is-warn'}>
+            {directAuthMode
+              ? '服务端认证模式下无需 CLI'
+              : !health?.meegle.available
               ? '未安装'
               : meegleAuthenticated
                 ? '已授权'
@@ -509,14 +548,18 @@ export function FeishuLiveSyncCard() {
         </span>
         <span>
           <small>代理绑定</small>
-          <strong className={agentConfigured ? 'is-ok' : 'is-warn'}>
-            {agentConfigured ? health?.config.platformBaseUrl : '未绑定'}
+          <strong className={directAuthMode || agentConfigured ? 'is-ok' : 'is-warn'}>
+            {directAuthMode
+              ? '服务端认证，无需代理'
+              : agentConfigured
+                ? health?.config.platformBaseUrl
+                : '未绑定'}
           </strong>
         </span>
         <span>
           <small>最近同步</small>
           <strong className={lastRunFailed ? 'is-warn' : ''}>
-            {lastRun ? formatRunTime(lastRun.at) : '尚未同步'}
+            {lastRunAt ? formatRunTime(lastRunAt) : '尚未同步'}
           </strong>
         </span>
       </div>
@@ -524,12 +567,12 @@ export function FeishuLiveSyncCard() {
       <div className="feishu-live-note">
         <ShieldCheck size={15} />
         <span>
-          飞书登录态只保存在本机。Meegle MCP 提供实时需求/缺陷查询，飞书 MCP 提供文档/Wiki/IM 能力；页面只读取平台中转的脱敏状态。
+          Plugin Secret、OpenAPI Token 和飞书登录态都不会回显到页面。服务端凭证使用 AES-256-GCM 加密保存；Meegle MCP 提供实时需求/缺陷查询，飞书 MCP 提供文档/Wiki/IM 能力。
         </span>
         <code>平台中转 · 90 秒心跳</code>
       </div>
 
-      {(localPairingPending || (!feishuAgent.online && !feishuAgent.checking)) && (
+      {!directSyncReady && (localPairingPending || (!feishuAgent.online && !feishuAgent.checking)) && (
         <div className="feishu-live-offline">
           <WifiOff size={16} />
           <div>
@@ -708,7 +751,7 @@ export function FeishuLiveSyncCard() {
         </div>
       )}
 
-      {!localFeishuAgentClientId && feishuAgentClients.length > 0 && (
+      {!directSyncReady && !localFeishuAgentClientId && feishuAgentClients.length > 0 && (
         <div className="feishu-live-warning">
           <AlertTriangle size={15} />
           <span>
@@ -717,14 +760,14 @@ export function FeishuLiveSyncCard() {
         </div>
       )}
 
-      {lastRunFailed && lastRun?.error && (
+      {lastRunFailed && lastRunError && (
         <div className="feishu-live-warning">
           <AlertTriangle size={15} />
-          <span>{lastRun.error}</span>
+          <span>{lastRunError}</span>
         </div>
       )}
 
-      {feishuAgent.online && agentConfigured && health?.meegle.available === false && (
+      {!directSyncReady && feishuAgent.online && agentConfigured && health?.meegle.available === false && (
         <div className="feishu-live-warning">
           <AlertTriangle size={15} />
           <span>当前 Mac 未安装 Meegle CLI。安装并配置后，点击“重新检测”再开始飞书授权。</span>
@@ -785,6 +828,13 @@ export function FeishuLiveSyncCard() {
         <button className="btn btn-secondary" onClick={togglePairingPanel} disabled={busy !== null}>
           <Plus size={14} /> {pairingPanelOpen ? '收起客户端登记' : '添加其他客户端'}
         </button>
+        <button
+          className="btn btn-secondary"
+          onClick={() => setDirectAuthOpen(true)}
+          disabled={busy !== null}
+        >
+          <ShieldCheck size={14} /> {directSyncReady ? '更新服务端认证' : '配置 Plugin / Token'}
+        </button>
         {feishuAgent.online && agentConfigured && health?.meegle.available && !meegleAuthenticated && (
           <button className="btn btn-primary" onClick={() => void login()} disabled={busy !== null}>
             {busy === 'login' ? <LoaderCircle size={14} className="spin" /> : <LogIn size={14} />}
@@ -811,10 +861,14 @@ export function FeishuLiveSyncCard() {
         )}
         {ready && (
           <span className="feishu-live-ready">
-            <CheckCircle2 size={14} /> 每 60 秒检查代理，距上次同步超过 10 分钟自动更新
+            <CheckCircle2 size={14} /> {directSyncReady
+              ? '服务端认证已就绪，可立即同步；自动同步由服务端调度执行'
+              : '每 60 秒检查代理，距上次同步超过 10 分钟自动更新'}
           </span>
         )}
       </div>
+
+      <FeishuDirectAuthDialog open={directAuthOpen} onClose={() => setDirectAuthOpen(false)} />
     </article>
   )
 }
