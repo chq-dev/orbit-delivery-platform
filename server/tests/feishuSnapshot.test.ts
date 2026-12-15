@@ -102,7 +102,7 @@ test('前端快照按飞书工作项 ID 合并并忽略无效记录', () => {
   assert.equal(merged.some((item) => item.id === 'BUG-FS-7142612744'), false)
 })
 
-test('较新的前端快照覆盖同一条后端飞书记录并补充最新字段', () => {
+test('后端已有飞书工作项时，前端缓存快照不能覆盖后端完整数据', () => {
   const parsed = parseFeishuSnapshot({
     version: 1,
     source: 'feishu',
@@ -140,15 +140,59 @@ test('较新的前端快照覆盖同一条后端飞书记录并补充最新字�
     externalId: '66e039485659e0b44ce1d589:story:6955195522',
   }
 
-  const merged = mergeFeishuSnapshot([existing], snapshotItems, parsed.snapshot.syncedAt)
+  const merged = mergeFeishuSnapshot([existing], snapshotItems)
   assert.equal(merged.length, 1)
   assert.equal(merged[0]?.id, 'REQ-1082')
-  assert.equal(merged[0]?.title, '飞书最新标题')
-  assert.equal(merged[0]?.owner, '刘清')
-  assert.equal(merged[0]?.feishuStatus, '转测试')
-  assert.equal(merged[0]?.projectLine, 'MACC,EWEB')
+  assert.equal(merged[0]?.title, '后端旧标题')
+  assert.equal(merged[0]?.owner, '旧负责人')
   assert.equal(merged[0]?.status, '已交付')
   assert.equal(merged[0]?.frontendOnly, false)
+})
+
+test('后端有完整飞书数据时忽略只有少量记录的旧缓存快照', () => {
+  const snapshotItems = [0, 1, 2].map((index) =>
+    mapFeishuSnapshotItems(
+      {
+        version: 1,
+        source: 'feishu',
+        projectKey: 'rjcloud',
+        syncedAt: new Date().toISOString(),
+        items: [
+          {
+            externalId: `rjcloud:story:${index}`,
+            type: 'requirement',
+            title: `旧快照 ${index}`,
+            description: '',
+            priority: '中',
+            owner: '陈华娶',
+            updatedAt: new Date().toISOString(),
+          },
+        ],
+      },
+      [repository],
+    )[0],
+  )
+  const serverItems = Array.from({ length: 276 }, (_, index): WorkItem => ({
+    id: `REQ-${index + 1}`,
+    type: 'requirement',
+    title: `后端需求 ${index + 1}`,
+    description: '',
+    priority: '中',
+    status: '待处理',
+    repoId: repository.id,
+    branch: repository.branch,
+    owner: '飞书同步',
+    participants: '陈华娶',
+    updatedAt: '刚刚',
+    createdAt: '2026-12-15T00:00:00.000Z',
+    source: 'feishu',
+    externalId: `rjcloud:story:${1000 + index}`,
+  }))
+
+  const merged = mergeFeishuSnapshot(serverItems, snapshotItems)
+  assert.equal(merged.length, 276)
+  assert.equal(merged.some((item) => item.title.startsWith('旧快照')), false)
+  assert.equal(merged.every((item) => item.frontendOnly === false), true)
 })
 
 test('后端没有飞书工作项时才使用前端快照补充展示', () => {

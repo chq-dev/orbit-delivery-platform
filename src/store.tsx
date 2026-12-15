@@ -233,7 +233,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [repositories, snapshot],
   )
   const workItems = useMemo(
-    () => mergeFeishuSnapshot(serverWorkItems, snapshotWorkItems, snapshot?.syncedAt),
+    () => mergeFeishuSnapshot(serverWorkItems, snapshotWorkItems),
     [serverWorkItems, snapshot?.syncedAt, snapshotWorkItems],
   )
 

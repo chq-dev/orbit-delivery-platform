@@ -35,8 +35,6 @@ export interface ParsedFeishuSnapshot {
   skipped: number
 }
 
-const SNAPSHOT_AUTHORITATIVE_MAX_AGE_MS = 7 * 24 * 60 * 60_000
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -89,11 +87,6 @@ function stableHash(value: string): string {
 function remoteItemId(externalId: string): string {
   const tail = externalId.split(':').pop()?.replace(/[^A-Za-z0-9_-]/g, '') ?? ''
   return tail || stableHash(externalId)
-}
-
-function identityOf(externalId: string): string {
-  const parts = externalId.split(':').filter(Boolean)
-  return parts.length >= 2 ? parts.slice(-2).join(':') : externalId
 }
 
 function snapshotId(item: FeishuSnapshotItem): string {
@@ -194,56 +187,11 @@ export function mapFeishuSnapshotItems(
 export function mergeFeishuSnapshot(
   serverItems: WorkItem[],
   snapshotItems: WorkItem[],
-  snapshotSyncedAt?: string,
 ): WorkItem[] {
-  const snapshotTime = snapshotSyncedAt ? Date.parse(snapshotSyncedAt) : Number.NaN
-  const snapshotIsAuthoritative =
-    Number.isFinite(snapshotTime) &&
-    Date.now() - snapshotTime <= SNAPSHOT_AUTHORITATIVE_MAX_AGE_MS
-
-  if (snapshotIsAuthoritative) {
-    const serverFeishuItems = new Map(
-      serverItems
-        .filter((item) => item.source === 'feishu' && item.externalId)
-        .map((item) => [identityOf(item.externalId as string), item]),
+  if (serverItems.some((item) => item.source === 'feishu')) {
+    return serverItems.map((item) =>
+      item.source === 'feishu' ? { ...item, frontendOnly: false } : item,
     )
-    const mergedSnapshotItems = snapshotItems.map((item) => {
-      const serverItem = serverFeishuItems.get(identityOf(item.externalId ?? item.id))
-      if (!serverItem) return item
-      return {
-        ...serverItem,
-        title: item.title,
-        description: item.description || serverItem.description,
-        priority: item.priority,
-        owner: item.owner,
-        participants: item.participants ?? serverItem.participants,
-        updatedAt: item.updatedAt,
-        source: 'feishu' as const,
-        externalId: item.externalId,
-        feishuStatus: item.feishuStatus ?? serverItem.feishuStatus,
-        projectLine: item.projectLine ?? serverItem.projectLine,
-        frontendOnly: false,
-      }
-    })
-    return [
-      ...serverItems.filter((item) => item.source !== 'feishu'),
-      ...mergedSnapshotItems,
-    ]
   }
-
-  const serverOnly = serverItems.map((item) => {
-    if (item.source !== 'feishu' || !item.externalId) return item
-    return { ...item, frontendOnly: false }
-  })
-  if (serverItems.some((item) => item.source === 'feishu')) return serverOnly
-
-  const serverIdentities = new Set(
-    serverItems
-      .filter((item) => item.source === 'feishu' && item.externalId)
-      .map((item) => identityOf(item.externalId as string)),
-  )
-  const additional = snapshotItems.filter(
-    (item) => !serverIdentities.has(identityOf(item.externalId ?? item.id)),
-  )
-  return [...serverOnly, ...additional]
+  return snapshotItems
 }
