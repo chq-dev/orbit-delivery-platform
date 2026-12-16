@@ -260,10 +260,12 @@ function findJoinedValue(
   keys: string[],
 ): string {
   for (const key of keys) {
-    const direct = joinedText(raw[key])
-    if (direct) return direct
     const mapped = joinedText(fields.get(key))
     if (mapped) return mapped
+  }
+  for (const key of keys) {
+    const direct = joinedText(raw[key])
+    if (direct) return direct
   }
   return ''
 }
@@ -309,10 +311,12 @@ function findValue(
   keys: string[],
 ): string {
   for (const key of keys) {
-    const direct = scalarText(raw[key])
-    if (direct) return direct
     const mapped = scalarText(fields.get(key))
     if (mapped) return mapped
+  }
+  for (const key of keys) {
+    const direct = scalarText(raw[key])
+    if (direct) return direct
   }
   return ''
 }

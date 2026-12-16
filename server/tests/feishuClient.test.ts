@@ -100,7 +100,24 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
               name: '需求 A',
               description: '来自飞书的需求描述',
               priority: '高',
-              owner: { user_key: 'alice' },
+              owner: { user_key: '720576176214000001' },
+              participants: [
+                { user_key: '720576176214000001' },
+                { user_key: '720576176214000002' },
+              ],
+              fields: [
+                {
+                  field_key: 'current_status_operator',
+                  field_value: [{ name_cn: 'Alice', user_key: '720576176214000001' }],
+                },
+                {
+                  field_key: 'all_participate_persons',
+                  field_value: [
+                    { name_cn: 'Alice', user_key: '720576176214000001' },
+                    { name_cn: 'Bob', user_key: '720576176214000002' },
+                  ],
+                },
+              ],
               updated_at: 1_700_000_000,
             },
           ],
@@ -115,6 +132,7 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
             {
               id: 201,
               name: '缺陷 A',
+              owner: { user_key: '720576176214000003' },
               fields: [
                 { field_key: 'priority', field_value: '紧急' },
                 { field_key: 'description', field_value: '来自飞书的缺陷描述' },
@@ -182,19 +200,22 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
         type: item.type,
         priority: item.priority,
         owner: item.owner,
+        participants: item.participants,
       })),
       [
         {
           externalId: 'rjcloud:story:101',
           type: 'requirement',
           priority: '高',
-          owner: 'alice',
+          owner: 'Alice',
+          participants: 'Alice,Bob',
         },
         {
           externalId: 'rjcloud:issue:201',
           type: 'defect',
           priority: '紧急',
-          owner: '飞书同步',
+          owner: '720576176214000003',
+          participants: undefined,
         },
       ],
     )
