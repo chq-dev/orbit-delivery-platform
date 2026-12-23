@@ -1013,7 +1013,7 @@ async function recordPlatformDelivery(
   stageResults: DeliveryStageResult[],
   reports: ReturnType<typeof deliveryReports>,
   workspaceWarning?: string,
-  feishuResolutionApplied = false,
+  feishuResolution?: Record<string, unknown>,
   defectResolution?: DefectResolution,
   skillLogs: PipelineSkillLog[] = [],
 ): Promise<unknown> {
@@ -1056,8 +1056,10 @@ async function recordPlatformDelivery(
               : '客户端本地交付完成，提交保留在本地'
           }${
             args.close && item.type === 'defect' && args.push
-              ? feishuResolutionApplied
-                ? '；飞书缺陷已更新为已解决并写入解决信息'
+              ? feishuResolution
+                ? feishuResolution.stateKey === 'CLOSED' || feishuResolution.alreadyClosed === true
+                  ? '；飞书缺陷已关闭并写入解决信息'
+                  : `；飞书缺陷已更新为${String(feishuResolution.stateName ?? '已解决')}并写入解决信息`
                 : '；飞书缺陷已进入关闭队列'
               : ''
           }${workspaceWarning ? `；${workspaceWarning}` : ''}`,
@@ -1817,9 +1819,9 @@ async function main(): Promise<void> {
           defectResolution!,
         )
         console.log(
-          feishuResolution.alreadyResolved
-            ? '飞书缺陷已处于已解决状态，已补写解决信息'
-            : `飞书缺陷已流转到${String(feishuResolution.stateName ?? '已解决')}并写入解决信息`,
+          feishuResolution.alreadyClosed === true
+            ? '飞书缺陷已处于已关闭状态，已补写解决信息'
+            : `飞书缺陷已流转到${String(feishuResolution.stateName ?? '已关闭')}并写入解决信息`,
         )
       }
       platformPipeline = await recordPlatformDelivery(
@@ -1834,7 +1836,7 @@ async function main(): Promise<void> {
         stageResults,
         reports,
         workspaceRestore.warning,
-        Boolean(feishuResolution),
+        feishuResolution,
         defectResolution,
         attempt.skillLogs,
       )

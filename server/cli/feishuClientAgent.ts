@@ -1748,6 +1748,8 @@ async function executeLocalDelivery(
     const commit = isRecord(payload) && typeof payload.commit === 'string' ? payload.commit : ''
     const platformPipeline =
       isRecord(payload) && isRecord(payload.platformPipeline) ? payload.platformPipeline : undefined
+    const feishuResolution =
+      isRecord(payload) && isRecord(payload.feishuResolution) ? payload.feishuResolution : undefined
     setStep(job, 'analysis', 'success', DELIVERY_CODEX_PHASE_LOGS.analysis.success)
     setStep(job, 'ldd', 'success', DELIVERY_CODEX_PHASE_LOGS.ldd.success)
     setStep(
@@ -1779,12 +1781,19 @@ async function executeLocalDelivery(
         `平台已记录流水线 ${platformPipeline.id}，但状态为 ${String(platformPipeline.status ?? 'unknown')}；本次交付不能标记为完成`,
       )
     }
-    const closeQueued = request.autoClose && platformPipeline.autoClose === true
+    const feishuStateKey =
+      feishuResolution && typeof feishuResolution.stateKey === 'string'
+        ? feishuResolution.stateKey.toUpperCase()
+        : ''
+    const feishuClosed = feishuStateKey === 'CLOSED'
+    const closeQueued = request.autoClose && platformPipeline.autoClose === true && !feishuClosed
     setStep(
       job,
       'writeback',
       'success',
-      `平台流水线 ${platformPipeline.id}${closeQueued ? '；飞书缺陷已进入关闭队列' : ''}`,
+      `平台流水线 ${platformPipeline.id}${
+        feishuClosed ? '；飞书缺陷已关闭' : closeQueued ? '；飞书缺陷已进入关闭队列' : ''
+      }`,
     )
     job.status = 'succeeded'
     job.stage = '本机交付完成'

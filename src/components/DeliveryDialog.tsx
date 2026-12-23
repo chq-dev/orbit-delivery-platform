@@ -1730,7 +1730,7 @@ export function DeliveryDialog({
                 <small>
                   {externalFeishuWriteback && serverExecution
                     ? '当前飞书登录态只在本机客户端；请改用当前 Mac 执行后才能自动关闭'
-                    : '交付完成后自动生成解决方案、根因和影响面，并将飞书缺陷更新为已解决'}
+                    : '交付完成后自动生成解决方案、根因和影响面，并将飞书缺陷流转为已关闭'}
                 </small>
               </span>
             </label>

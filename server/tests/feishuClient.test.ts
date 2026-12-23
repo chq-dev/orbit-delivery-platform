@@ -21,6 +21,7 @@ function json(response: ServerResponse, payload: unknown): void {
 
 test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转', async () => {
   const calls: Array<{ method: string; path: string; token?: string; userKey?: string; body: Record<string, unknown> }> = []
+  let issueState = 'OPEN'
   const server = createServer(async (request, response) => {
     const body = await readBody(request)
     calls.push({
@@ -133,6 +134,13 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
               id: 201,
               name: '缺陷 A',
               owner: { user_key: '720576176214000003' },
+              work_item_attribute: {
+                work_item_status: {
+                  key: issueState,
+                  name: issueState === 'OPEN' ? '新' : issueState === 'RESOLVED' ? '已解决' : '已关闭',
+                },
+              },
+              work_item_fields: [],
               fields: [
                 { field_key: 'priority', field_value: '紧急' },
                 { field_key: 'description', field_value: '来自飞书的缺陷描述' },
@@ -144,32 +152,22 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
       return
     }
     if (request.url === '/open_api/rjcloud/workflow/issue/201/node/state_change') {
-      assert.equal(body.transition_id, 123456)
-      if (Array.isArray(body.fields)) {
-        assert.deepEqual(body.fields, [
-          { field_key: 'field_880d7e', field_value: { label: '否', value: 'legacy-no' } },
-          {
-            field_key: 'field_e34974',
-            field_value: { label: '是', value: 'introduced-yes' },
-          },
-          { field_key: 'field_953b68', field_value: '修复边界判断' },
-          { field_key: 'field_462c75', field_value: '空值未校验' },
-          { field_key: 'field_b70e69', field_value: '影响配置页面提交' },
-        ])
-      }
+      if (body.transition_id === 123456) issueState = 'RESOLVED'
+      if (body.transition_id === 654321) issueState = 'CLOSED'
       json(response, { data: {} })
       return
     }
     if (request.url === '/open_api/rjcloud/work_item/issue/201/workflow/query') {
       assert.deepEqual(body, {})
-      json(response, {
-        data: {
-          connections: [
+      const connections = issueState === 'OPEN'
+        ? [
             { transition_id: 111, state_key: 'IN PROGRESS', state_name: '接受处理' },
             { transition_id: 123456, state_key: 'RESOLVED', state_name: '已解决' },
-          ],
-        },
-      })
+          ]
+        : issueState === 'RESOLVED'
+          ? [{ transition_id: 654321, state_key: 'CLOSED', state_name: '已关闭' }]
+          : []
+      json(response, { data: { connections } })
       return
     }
 
@@ -221,8 +219,14 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
     )
     assert.equal(inbox.items[1].description, '来自飞书的缺陷描述')
 
-    await client.closeWorkItem('rjcloud', 'issue', '201', '123456')
-    await client.closeWorkItem('rjcloud', 'issue', '201')
+    const firstClose = await client.closeWorkItem('rjcloud', 'issue', '201', '123456')
+    assert.equal(firstClose.stateKey, 'CLOSED')
+    assert.equal(firstClose.alreadyClosed, false)
+    assert.deepEqual(firstClose.transitionIds, ['123456', '654321'])
+    const alreadyClosed = await client.closeWorkItem('rjcloud', 'issue', '201')
+    assert.equal(alreadyClosed.stateKey, 'CLOSED')
+    assert.equal(alreadyClosed.alreadyClosed, true)
+    assert.deepEqual(alreadyClosed.transitionIds, [])
     const metadata = await client.getWorkItemFieldMetadata('issue')
     const resolutionFields = buildFeishuResolutionFields(metadata, {
       legacyBug: false,
@@ -232,15 +236,42 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
       impact: '影响配置页面提交',
     })
     assert.equal(resolutionFields.length, 5)
-    await client.closeWorkItem('rjcloud', 'issue', '201', '123456', resolutionFields)
+    issueState = 'OPEN'
+    const closeWithResolution = await client.closeWorkItem(
+      'rjcloud',
+      'issue',
+      '201',
+      '123456',
+      resolutionFields,
+    )
+    assert.equal(closeWithResolution.stateKey, 'CLOSED')
+    assert.deepEqual(closeWithResolution.transitionIds, ['123456', '654321'])
     assert.equal(
       calls.filter((call) => call.path.endsWith('/workflow/query')).length,
-      1,
+      4,
     )
-    assert.equal(
-      calls.filter((call) => call.path.endsWith('/node/state_change')).length,
-      3,
-    )
+    const stateChanges = calls.filter((call) => call.path.endsWith('/node/state_change'))
+    assert.equal(stateChanges.length, 4)
+    assert.equal(stateChanges[0].body.transition_id, 123456)
+    assert.equal(stateChanges[1].body.transition_id, 654321)
+    assert.equal(stateChanges[2].body.transition_id, 123456)
+    assert.deepEqual(stateChanges[2].body.fields, [
+      { field_key: 'field_880d7e', field_value: { label: '否', value: 'legacy-no' } },
+      {
+        field_key: 'field_e34974',
+        field_value: { label: '是', value: 'introduced-yes' },
+      },
+      { field_key: 'field_953b68', field_value: '修复边界判断' },
+      { field_key: 'field_462c75', field_value: '空值未校验' },
+      { field_key: 'field_b70e69', field_value: '影响配置页面提交' },
+    ])
+    assert.equal(stateChanges[3].body.transition_id, 654321)
+    assert.deepEqual(stateChanges[3].body.fields, [
+      {
+        field_key: 'field_7999fc',
+        field_value: { label: '是', value: '9p3qi9dre' },
+      },
+    ])
 
     const authorizedCalls = calls.filter((call) => !call.path.endsWith('/plugin_token'))
     assert.ok(authorizedCalls.length > 0)

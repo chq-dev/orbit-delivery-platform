@@ -14,11 +14,12 @@ import {
   saveWorkItemDeliveryContext,
 } from '../services/workItemService.js'
 
-test('飞书缺陷关闭回写会携带五项解决信息并流转到已解决', async () => {
+test('飞书缺陷关闭回写会写入解决信息并依次流转到已解决和已关闭', async () => {
   const db = createDatabase({ filename: ':memory:' })
   const vault = new CredentialVault('feishu-resolution-test-vault-key')
   const originalFetch = globalThis.fetch
-  let transitionBody: Record<string, unknown> | undefined
+  const transitionBodies: Array<Record<string, unknown>> = []
+  let state = 'OPEN'
   try {
     const account = createAccount(db, vault, {
       platform: 'git',
@@ -109,8 +110,37 @@ test('飞书缺陷关闭回写会携带五项解决信息并流转到已解决',
           },
         }), { status: 200, headers: { 'content-type': 'application/json' } })
       }
+      if (url.endsWith('/open_api/rjcloud/work_item/issue/query')) {
+        return new Response(JSON.stringify({
+          data: {
+            work_items: [{
+              id: 9001,
+              work_item_attribute: {
+                work_item_status: {
+                  key: state,
+                  name: state === 'OPEN' ? '新' : state === 'RESOLVED' ? '已解决' : '已关闭',
+                },
+              },
+              work_item_fields: [],
+            }],
+          },
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (url.endsWith('/open_api/rjcloud/work_item/issue/9001/workflow/query')) {
+        const connections = state === 'OPEN'
+          ? [{ transition_id: 123456, state_key: 'RESOLVED', state_name: '已解决' }]
+          : state === 'RESOLVED'
+            ? [{ transition_id: 654321, state_key: 'CLOSED', state_name: '已关闭' }]
+            : []
+        return new Response(JSON.stringify({ data: { connections } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
       if (url.endsWith('/open_api/rjcloud/workflow/issue/9001/node/state_change')) {
-        transitionBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+        transitionBodies.push(body)
+        state = body.transition_id === 123456 ? 'RESOLVED' : body.transition_id === 654321 ? 'CLOSED' : state
         return new Response(JSON.stringify({ data: {} }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
@@ -124,8 +154,10 @@ test('飞书缺陷关闭回写会携带五项解决信息并流转到已解决',
 
     enqueueFeishuCloseOutbox(db, defect.id)
     assert.equal(await processFeishuOutbox(db, vault), 1)
-    assert.equal(transitionBody?.transition_id, 123456)
-    assert.deepEqual(transitionBody?.fields, [
+    assert.equal(state, 'CLOSED')
+    assert.equal(transitionBodies.length, 2)
+    assert.equal(transitionBodies[0].transition_id, 123456)
+    assert.deepEqual(transitionBodies[0].fields, [
       { field_key: 'field_880d7e', field_value: { label: '否', value: 'legacy-no' } },
       {
         field_key: 'field_e34974',
@@ -134,6 +166,13 @@ test('飞书缺陷关闭回写会携带五项解决信息并流转到已解决',
       { field_key: 'field_953b68', field_value: '修复状态同步' },
       { field_key: 'field_462c75', field_value: '状态机遗漏重连分支' },
       { field_key: 'field_b70e69', field_value: '影响 AP 漫游场景' },
+    ])
+    assert.equal(transitionBodies[1].transition_id, 654321)
+    assert.deepEqual(transitionBodies[1].fields, [
+      {
+        field_key: 'field_7999fc',
+        field_value: { label: '是', value: '9p3qi9dre' },
+      },
     ])
     assert.equal(
       (db.prepare('SELECT status FROM feishu_outbox WHERE work_item_id = ?').get(defect.id) as {

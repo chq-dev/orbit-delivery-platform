@@ -303,7 +303,7 @@ export function FeishuDirectAuthDialog({
         <div className="field-row">
           <Field
             label="关闭流转 ID（可选）"
-            hint="留空时自动识别“已解决”状态，也可固定为工作流 transition_id"
+            hint="留空时自动识别“已解决”并继续流转到“已关闭”；旧配置指向已解决时也会继续关闭"
           >
             <input
               value={form.closeTransitionId ?? ''}

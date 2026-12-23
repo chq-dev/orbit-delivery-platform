@@ -53,11 +53,24 @@ const RESOLUTION_FIELD_NAMES = {
   impact: '影响面分析',
 } as const
 
+const CLOSE_INTRODUCED_TEST_FIELD = {
+  key: 'field_7999fc',
+  yesOptionId: '9p3qi9dre',
+  noOptionId: 'a6_qt0367',
+} as const
+
 export interface FeishuConnectionTest {
   projectKey: string
   projectName?: string
   requirementTypeKey: string
   defectTypeKey: string
+}
+
+export interface FeishuCloseWorkItemResult {
+  stateKey: 'CLOSED'
+  stateName: string
+  alreadyClosed: boolean
+  transitionIds: string[]
 }
 
 export class FeishuProjectError extends Error {
@@ -225,6 +238,141 @@ function scalarText(value: unknown): string {
     }
   }
   return ''
+}
+
+interface FeishuWorkflowConnection {
+  transitionId: string
+  stateKey: string
+  stateName: string
+}
+
+interface FeishuWorkflowState {
+  key: string
+  name: string
+}
+
+function readStateRecord(value: unknown, allowKeyName = true): FeishuWorkflowState {
+  if (typeof value === 'string') return { key: value.trim(), name: '' }
+  if (!isRecord(value)) return { key: '', name: '' }
+  const key = scalarText(
+    value.state_key ?? value.workflow_state_key ?? value.status_key ?? (allowKeyName ? value.key : undefined),
+  )
+  const name = scalarText(
+    value.state_name ?? value.workflow_state_name ?? value.status_name ?? (allowKeyName ? value.name : undefined),
+  )
+  return { key, name }
+}
+
+function extractWorkflowState(detail: unknown): FeishuWorkflowState {
+  if (!isRecord(detail)) return { key: '', name: '' }
+  const attribute = isRecord(detail.work_item_attribute) ? detail.work_item_attribute : undefined
+  const workflow = isRecord(detail.workflow) ? detail.workflow : undefined
+  const candidates: Array<{ value: unknown; allowKeyName: boolean }> = [
+    { value: attribute?.work_item_status, allowKeyName: true },
+    { value: detail.work_item_status, allowKeyName: true },
+    { value: detail.workflow_state, allowKeyName: true },
+    { value: detail.current_state, allowKeyName: true },
+    { value: detail.current_node, allowKeyName: true },
+    { value: detail.state, allowKeyName: true },
+    { value: detail.status, allowKeyName: true },
+    { value: workflow?.current_state, allowKeyName: true },
+    { value: workflow?.state, allowKeyName: true },
+    { value: workflow, allowKeyName: true },
+  ]
+  for (const candidate of candidates) {
+    const state = readStateRecord(candidate.value, candidate.allowKeyName)
+    if (state.key || state.name) return state
+  }
+
+  const findExplicitState = (value: unknown, depth = 0): FeishuWorkflowState => {
+    if (depth > 5 || !isRecord(value)) return { key: '', name: '' }
+    const direct = readStateRecord(value, false)
+    if (direct.key || direct.name) return direct
+    for (const [key, entry] of Object.entries(value)) {
+      if (['fields', 'work_item_fields', 'field_values', 'connections'].includes(key)) continue
+      const nested = findExplicitState(entry, depth + 1)
+      if (nested.key || nested.name) return nested
+    }
+    return { key: '', name: '' }
+  }
+  return findExplicitState(detail)
+}
+
+function isResolvedWorkflowState(state: FeishuWorkflowState): boolean {
+  return state.key.toUpperCase() === 'RESOLVED' || /^已解决$|^resolved$/i.test(state.name.trim())
+}
+
+function isClosedWorkflowState(state: FeishuWorkflowState): boolean {
+  return state.key.toUpperCase() === 'CLOSED' || /已关闭|^关闭$|^closed$/i.test(state.name.trim())
+}
+
+function workflowConnections(payload: unknown): FeishuWorkflowConnection[] {
+  return collectNamedArrays(payload, 'connections')
+    .filter(isRecord)
+    .map((connection) => ({
+      transitionId: scalarText(connection.transition_id ?? connection.id),
+      stateName: scalarText(
+        connection.state_name ?? connection.to_state_name ?? connection.name,
+      ),
+      stateKey: scalarText(connection.state_key ?? connection.to_state_key),
+    }))
+    .filter((connection) => connection.transitionId !== '')
+}
+
+function selectWorkflowConnection(
+  connections: FeishuWorkflowConnection[],
+  predicate: (state: FeishuWorkflowState) => boolean,
+  preferredTransitionId?: string,
+): FeishuWorkflowConnection | undefined {
+  const matches = connections.filter((connection) =>
+    predicate({ key: connection.stateKey, name: connection.stateName }),
+  )
+  if (preferredTransitionId) {
+    const preferred = matches.find((connection) => connection.transitionId === preferredTransitionId)
+    if (preferred) return preferred
+  }
+  return matches[0]
+}
+
+function introducedLabelFromFields(fields?: FeishuWorkItemField[]): '是' | '否' | undefined {
+  const field = fields?.find((item) => item.field_key === 'field_e34974')
+  if (!field) return undefined
+  const value = field.field_value
+  const label = isRecord(value)
+    ? scalarText(value.label ?? value.name ?? value.text)
+    : scalarText(value)
+  if (label === '是' || /^(true|yes)$/i.test(label)) return '是'
+  if (label === '否' || /^(false|no)$/i.test(label)) return '否'
+  return undefined
+}
+
+function closeConfirmationFields(
+  detail: unknown,
+  resolutionFields?: FeishuWorkItemField[],
+): FeishuWorkItemField[] {
+  if (!isRecord(detail)) return []
+  const existing = fieldMapOf(detail).get(CLOSE_INTRODUCED_TEST_FIELD.key)
+  if (scalarText(existing)) return []
+  const introduced = introducedLabelFromFields(resolutionFields)
+  if (!introduced) return []
+  return [{
+    field_key: CLOSE_INTRODUCED_TEST_FIELD.key,
+    field_value: {
+      label: introduced,
+      value: introduced === '是'
+        ? CLOSE_INTRODUCED_TEST_FIELD.yesOptionId
+        : CLOSE_INTRODUCED_TEST_FIELD.noOptionId,
+    },
+  }]
+}
+
+function mergeFields(
+  first?: FeishuWorkItemField[],
+  second?: FeishuWorkItemField[],
+): FeishuWorkItemField[] {
+  const merged = new Map<string, FeishuWorkItemField>()
+  for (const field of [...(first ?? []), ...(second ?? [])]) merged.set(field.field_key, field)
+  return [...merged.values()]
 }
 
 function joinedText(value: unknown): string {
@@ -845,24 +993,99 @@ export class FeishuProjectClient {
     workItemId: string,
     closeTransitionId?: string,
     fields?: FeishuWorkItemField[],
-  ): Promise<void> {
-    const resolvedTransitionId = closeTransitionId?.trim()
-      ? closeTransitionId.trim()
-      : await this.resolveCloseTransitionId(projectKey, typeKey, workItemId)
-    const transitionId = Number(resolvedTransitionId)
-    if (!Number.isFinite(transitionId)) {
+  ): Promise<FeishuCloseWorkItemResult> {
+    const preferredTransitionId = closeTransitionId?.trim() || undefined
+    if (preferredTransitionId && !Number.isFinite(Number(preferredTransitionId))) {
       throw new FeishuProjectError('关闭流转 ID 必须是数字', 422, 'FEISHU_CLOSE_TRANSITION_INVALID')
     }
-    await this.authorizedRequest(
-      `/open_api/${encodeURIComponent(projectKey)}/workflow/${encodeURIComponent(typeKey)}/${encodeURIComponent(workItemId)}/node/state_change`,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          transition_id: transitionId,
-          ...(fields && fields.length > 0 ? { fields } : {}),
-        }),
-      },
+
+    const detail = await this.getWorkItemDetail(projectKey, typeKey, workItemId)
+    const currentState = extractWorkflowState(detail)
+    if (isClosedWorkflowState(currentState)) {
+      return {
+        stateKey: 'CLOSED',
+        stateName: currentState.name || '已关闭',
+        alreadyClosed: true,
+        transitionIds: [],
+      }
+    }
+
+    let connections = await this.queryWorkflowConnections(projectKey, typeKey, workItemId)
+    let closedTransition = selectWorkflowConnection(
+      connections,
+      isClosedWorkflowState,
+      preferredTransitionId,
     )
+    const resolvedTransition = selectWorkflowConnection(
+      connections,
+      isResolvedWorkflowState,
+      preferredTransitionId,
+    )
+    if (!closedTransition && !resolvedTransition) {
+      throw new FeishuProjectError(
+        '飞书工作流中未找到流转到“已解决”或“已关闭”的操作',
+        422,
+        'FEISHU_CLOSE_TRANSITION_MISSING',
+      )
+    }
+
+    const transitionIds: string[] = []
+    let resolutionFieldsSent = false
+    if (!closedTransition && resolvedTransition) {
+      await this.changeWorkItemState(
+        projectKey,
+        typeKey,
+        workItemId,
+        resolvedTransition.transitionId,
+        fields,
+      )
+      transitionIds.push(resolvedTransition.transitionId)
+      resolutionFieldsSent = true
+      connections = await this.queryWorkflowConnections(projectKey, typeKey, workItemId)
+      closedTransition = selectWorkflowConnection(
+        connections,
+        isClosedWorkflowState,
+        preferredTransitionId,
+      )
+    }
+
+    if (!closedTransition) {
+      throw new FeishuProjectError(
+        '飞书工作流中未找到流转到“已关闭”的操作，缺陷仍停留在已解决状态',
+        422,
+        'FEISHU_CLOSE_TRANSITION_MISSING',
+      )
+    }
+
+    const closeFields = closeConfirmationFields(detail, fields)
+    const finalCloseFields = mergeFields(
+      resolutionFieldsSent ? undefined : fields,
+      closeFields,
+    )
+    await this.changeWorkItemState(
+      projectKey,
+      typeKey,
+      workItemId,
+      closedTransition.transitionId,
+      finalCloseFields,
+    )
+    transitionIds.push(closedTransition.transitionId)
+
+    const closedDetail = await this.getWorkItemDetail(projectKey, typeKey, workItemId)
+    const closedState = extractWorkflowState(closedDetail)
+    if ((closedState.key || closedState.name) && !isClosedWorkflowState(closedState)) {
+      throw new FeishuProjectError(
+        `飞书缺陷关闭流转已提交，但当前状态仍为：${closedState.name || closedState.key}`,
+        502,
+        'FEISHU_CLOSE_NOT_CONFIRMED',
+      )
+    }
+    return {
+      stateKey: 'CLOSED',
+      stateName: closedState.name || closedTransition.stateName || '已关闭',
+      alreadyClosed: false,
+      transitionIds,
+    }
   }
 
   async getWorkItemFieldMetadata(typeKey: string): Promise<unknown[]> {
@@ -873,38 +1096,62 @@ export class FeishuProjectClient {
     return extractItems(payload)
   }
 
-  private async resolveCloseTransitionId(
+  private async getWorkItemDetail(
     projectKey: string,
     typeKey: string,
     workItemId: string,
-  ): Promise<string> {
+  ): Promise<Record<string, unknown>> {
+    const numericId = Number(workItemId)
+    const payload = await this.authorizedRequest(
+      `/open_api/${encodeURIComponent(projectKey)}/work_item/${encodeURIComponent(typeKey)}/query`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          work_item_ids: [Number.isFinite(numericId) ? numericId : workItemId],
+          expand: {
+            need_workflow: true,
+            need_multi_text: true,
+            need_user_detail: false,
+          },
+        }),
+      },
+    )
+    const items = extractItems(payload).filter(isRecord)
+    return items.find((item) => recordId(item) === workItemId) ?? items[0] ?? {}
+  }
+
+  private async queryWorkflowConnections(
+    projectKey: string,
+    typeKey: string,
+    workItemId: string,
+  ): Promise<FeishuWorkflowConnection[]> {
     const payload = await this.authorizedRequest(
       `/open_api/${encodeURIComponent(projectKey)}/work_item/${encodeURIComponent(typeKey)}/${encodeURIComponent(workItemId)}/workflow/query`,
       { method: 'POST', body: JSON.stringify({}) },
     )
-    const connections = collectNamedArrays(payload, 'connections')
-    const resolved = connections
-      .filter(isRecord)
-      .map((connection) => {
-        const transitionId = scalarText(connection.transition_id ?? connection.id)
-        const stateName = scalarText(
-          connection.state_name ?? connection.to_state_name ?? connection.name,
-        )
-        const stateKey = scalarText(connection.state_key ?? connection.to_state_key)
-        return { transitionId, stateName, stateKey }
-      })
-      .find(
-        (connection) =>
-          connection.transitionId !== '' &&
-          /已解决|解决|resolved|closed/i.test(`${connection.stateName} ${connection.stateKey}`),
-      )
-    if (!resolved) {
-      throw new FeishuProjectError(
-        '未配置关闭流转 ID，且未能从飞书工作流中识别“已解决”状态',
-        422,
-        'FEISHU_CLOSE_TRANSITION_MISSING',
-      )
+    return workflowConnections(payload)
+  }
+
+  private async changeWorkItemState(
+    projectKey: string,
+    typeKey: string,
+    workItemId: string,
+    transitionId: string,
+    fields?: FeishuWorkItemField[],
+  ): Promise<void> {
+    const numericTransitionId = Number(transitionId)
+    if (!Number.isFinite(numericTransitionId)) {
+      throw new FeishuProjectError('关闭流转 ID 必须是数字', 422, 'FEISHU_CLOSE_TRANSITION_INVALID')
     }
-    return resolved.transitionId
+    await this.authorizedRequest(
+      `/open_api/${encodeURIComponent(projectKey)}/workflow/${encodeURIComponent(typeKey)}/${encodeURIComponent(workItemId)}/node/state_change`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          transition_id: numericTransitionId,
+          ...(fields && fields.length > 0 ? { fields } : {}),
+        }),
+      },
+    )
   }
 }
