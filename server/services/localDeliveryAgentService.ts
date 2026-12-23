@@ -28,8 +28,8 @@ export const LOCAL_DELIVERY_AGENT_STEPS: readonly LocalDeliveryAgentStepDefiniti
   { key: 'commit', name: '提交推送', description: 'AICR 审查、本地提交并按授权推送' },
   {
     key: 'writeback',
-    name: '回写并关闭缺陷',
-    description: '写入真实 commit 与阶段结果，并按授权提交飞书缺陷关闭',
+    name: '回写并解决缺陷',
+    description: '写入真实 commit 与阶段结果，并按授权将飞书缺陷流转为已解决',
   },
 ]
 
@@ -260,9 +260,9 @@ export function parseLocalDeliveryAgentRequest(input: unknown): LocalDeliveryAge
   if (pushAfterAcceptance && !autoCommit) {
     throw unprocessable('未启用自动提交时不能推送')
   }
-  const autoClose = booleanOption(input.autoClose, '自动关闭缺陷', false)
+  const autoClose = booleanOption(input.autoClose, '自动解决飞书缺陷', false)
   if (autoClose && !pushAfterAcceptance) {
-    throw unprocessable('自动关闭飞书缺陷需要启用提交后推送')
+    throw unprocessable('自动解决飞书缺陷需要启用提交后推送')
   }
   if (temporaryCheckout && (!autoCommit || !pushAfterAcceptance)) {
     throw unprocessable('临时检出必须启用自动提交和推送，避免清理工作区时丢失代码')
@@ -328,7 +328,7 @@ export function buildLocalDeliveryCommand(input: LocalDeliveryCommandInput): str
   }
   if (!text(input.branch)) throw new Error('目标分支不能为空')
   if (input.autoClose && !input.pushAfterAcceptance) {
-    throw new Error('自动关闭飞书缺陷需要启用提交后推送')
+    throw new Error('自动解决飞书缺陷需要启用提交后推送')
   }
 
   const args = [

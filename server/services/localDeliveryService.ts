@@ -572,9 +572,9 @@ export function recordLocalDelivery(db: AppDatabase, rawInput: LocalDeliveryInpu
   }
   const commit = commitInput ?? '-'
   const autoCloseRequested =
-    outcome === 'success' && booleanValue(rawInput.autoClose, '自动关闭缺陷', false)
+    outcome === 'success' && booleanValue(rawInput.autoClose, '自动解决飞书缺陷', false)
   if (autoCloseRequested && (!pushed || stageResults[4].status !== 'success')) {
-    throw unprocessable('自动关闭飞书缺陷要求代码已提交并推送成功')
+    throw unprocessable('自动解决飞书缺陷要求代码已提交并推送成功')
   }
   const autoClose = autoCloseRequested
   const summary = optionalText(rawInput.summary, '交付摘要', 2_000)
@@ -653,12 +653,7 @@ export function recordLocalDelivery(db: AppDatabase, rawInput: LocalDeliveryInpu
   }
   const pipelineId = existingPipeline?.id ?? `RUN-${nextSequence(db, 'pipeline', 2408)}`
   const now = nowIso()
-  const finalStatus =
-    outcome === 'success'
-      ? workItem.type === 'defect' && autoClose
-        ? '已关闭'
-        : '已交付'
-      : undefined
+  const finalStatus = outcome === 'success' ? '已交付' : undefined
   const progress =
     outcome === 'success'
       ? 100
@@ -782,7 +777,9 @@ export function recordLocalDelivery(db: AppDatabase, rawInput: LocalDeliveryInpu
         now,
         repository.id,
       )
-      if (finalStatus === '已关闭') enqueueFeishuCloseOutbox(db, workItem.id)
+      if (autoClose && workItem.type === 'defect') {
+        enqueueFeishuCloseOutbox(db, workItem.id)
+      }
     } else {
       db.prepare(
         "UPDATE work_items SET status = '待处理', updated_at = ? WHERE id = ? AND status = '进行中'",

@@ -560,7 +560,7 @@ export function WorkItems({
                               : ''}
                             {item.id}
                             {item.frontendOnly && ' · 前端快照'}
-                            {item.type === 'defect' && ' · 测试通过后自动关闭'}
+                            {item.type === 'defect' && ' · 测试通过后可自动解决飞书缺陷'}
                           </small>
                         </div>
                       </div>
@@ -1014,8 +1014,7 @@ npm run sync:feishu:snapshot:watch`}
             <Field label="交付自动化说明">
               <div className="detail-automation-note">
                 <ArrowRight size={14} />
-                连通性校验 → 需求分析 → 业务 LDD → 业务编码 → 检查证据 → 提交推送 → 回写并关闭缺陷
-                {detailItem.type === 'defect' && ' → 关闭缺陷'}
+                连通性校验 → 需求分析 → 业务 LDD → 业务编码 → 检查证据 → 提交推送 → 回写并解决飞书缺陷
               </div>
             </Field>
             <div className="skill-instruction-panel">

@@ -730,7 +730,7 @@ function assertDefectResolutionCapability(
     : undefined
   if (capabilities?.defectResolutionArtifact === true) return
   throw unprocessable(
-    '执行客户端代理版本过旧，无法保证自动关闭缺陷前生成解决信息；请重新安装 Orbit 本机代理后重试',
+    '执行客户端代理版本过旧，无法保证自动解决飞书缺陷前生成解决信息；请重新安装 Orbit 本机代理后重试',
   )
 }
 

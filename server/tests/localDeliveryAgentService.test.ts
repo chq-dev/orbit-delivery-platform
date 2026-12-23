@@ -57,7 +57,7 @@ test('一键交付请求只接受受控参数，不允许浏览器下发本地�
         ...request,
         pushAfterAcceptance: false,
       }),
-    /自动关闭飞书缺陷需要启用提交后推送/,
+    /自动解决飞书缺陷需要启用提交后推送/,
   )
 })
 
@@ -229,7 +229,7 @@ test('一键交付命令通过 argv 传递并自动授权推送确认', () => {
         localPath: '/Users/chenhuaqu/sme/sme-main',
         branch: 'dev-harvey',
       }),
-    /自动关闭飞书缺陷需要启用提交后推送/,
+    /自动解决飞书缺陷需要启用提交后推送/,
   )
 })
 
@@ -355,7 +355,7 @@ test('本机交付步骤会记录运行、成功、失败与日志', () => {
   assert.equal(steps.length, 7)
   assert.deepEqual(
     steps.map((step) => step.name),
-    ['连通性校验', '需求分析', '业务 LDD', '业务编码', '检查证据', '提交推送', '回写并关闭缺陷'],
+    ['连通性校验', '需求分析', '业务 LDD', '业务编码', '检查证据', '提交推送', '回写并解决缺陷'],
   )
   assert.equal(steps.every((step) => step.status === 'pending'), true)
   const running = updateLocalDeliveryAgentStep(steps, 'connectivity', 'running', '连接平台')
@@ -452,7 +452,7 @@ test('交付超时按已进入的阶段生成可分类的失败信息', () => {
   assert.equal(classifyLocalDeliveryFailure(writeback), 'writeback')
   assert.equal(
     resolveLocalDeliveryFailureStep(
-      '回写平台交付结果失败（HTTP 422）：关闭飞书缺陷前必须生成解决信息',
+      '回写平台交付结果失败（HTTP 422）：解决飞书缺陷前必须生成解决信息',
       'connectivity',
       'writeback',
     ),

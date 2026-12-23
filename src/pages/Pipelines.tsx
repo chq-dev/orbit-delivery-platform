@@ -512,7 +512,7 @@ export function Pipelines({
                     {testStage?.status === 'success' && (
                       <span>
                         <CheckCircle2 size={13} />
-                        {run.autoClose ? '测试有证据，缺陷自动关闭' : '测试有证据，缺陷人工关闭'}
+                        {run.autoClose ? '测试有证据，飞书缺陷自动解决' : '测试有证据，飞书缺陷人工处理'}
                       </span>
                     )}
                   </div>

@@ -14,7 +14,7 @@ import {
   saveWorkItemDeliveryContext,
 } from '../services/workItemService.js'
 
-test('飞书缺陷关闭回写会写入解决信息并依次流转到已解决和已关闭', async () => {
+test('飞书缺陷解决回写会写入解决信息并只流转到已解决', async () => {
   const db = createDatabase({ filename: ':memory:' })
   const vault = new CredentialVault('feishu-resolution-test-vault-key')
   const originalFetch = globalThis.fetch
@@ -56,7 +56,7 @@ test('飞书缺陷关闭回写会写入解决信息并依次流转到已解决�
     const defect = importWorkItems(db, [{
       type: 'defect',
       title: '飞书写回缺陷',
-      description: '验证关闭时写入解决信息',
+      description: '验证解决时写入解决信息',
       priority: '高',
       repoId: repository.id,
       owner: '飞书同步',
@@ -154,8 +154,8 @@ test('飞书缺陷关闭回写会写入解决信息并依次流转到已解决�
 
     enqueueFeishuCloseOutbox(db, defect.id)
     assert.equal(await processFeishuOutbox(db, vault), 1)
-    assert.equal(state, 'CLOSED')
-    assert.equal(transitionBodies.length, 2)
+    assert.equal(state, 'RESOLVED')
+    assert.equal(transitionBodies.length, 1)
     assert.equal(transitionBodies[0].transition_id, 123456)
     assert.deepEqual(transitionBodies[0].fields, [
       { field_key: 'field_880d7e', field_value: { label: '否', value: 'legacy-no' } },
@@ -167,13 +167,7 @@ test('飞书缺陷关闭回写会写入解决信息并依次流转到已解决�
       { field_key: 'field_462c75', field_value: '状态机遗漏重连分支' },
       { field_key: 'field_b70e69', field_value: '影响 AP 漫游场景' },
     ])
-    assert.equal(transitionBodies[1].transition_id, 654321)
-    assert.deepEqual(transitionBodies[1].fields, [
-      {
-        field_key: 'field_7999fc',
-        field_value: { label: '是', value: '9p3qi9dre' },
-      },
-    ])
+    assert.equal(JSON.stringify(transitionBodies).includes('field_7999fc'), false)
     assert.equal(
       (db.prepare('SELECT status FROM feishu_outbox WHERE work_item_id = ?').get(defect.id) as {
         status: string

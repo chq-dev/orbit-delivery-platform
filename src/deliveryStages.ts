@@ -41,8 +41,8 @@ const stageAliases: Record<string, Pick<PipelineStage, 'key' | 'name' | 'descrip
   },
   report: {
     key: 'writeback',
-    name: '回写并关闭缺陷',
-    description: '写入真实 commit 与阶段结果，并按授权提交飞书缺陷关闭',
+    name: '回写并解决缺陷',
+    description: '写入真实 commit 与阶段结果，并按授权将飞书缺陷流转为已解决',
   },
 }
 

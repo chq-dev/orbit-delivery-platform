@@ -251,7 +251,7 @@ Options:
   --push               Push the resulting commit after Codex succeeds (requires confirmation)
   --build              Trigger the build system configured for the repository (default)
   --no-build           Skip system build for this delivery
-  --close              Mark a local defect closed after delivery is recorded
+  --close              Resolve the linked Feishu defect after delivery is recorded
   --yes                Skip the --push confirmation
   --help               Show this help
 
@@ -1057,10 +1057,12 @@ async function recordPlatformDelivery(
           }${
             args.close && item.type === 'defect' && args.push
               ? feishuResolution
-                ? feishuResolution.stateKey === 'CLOSED' || feishuResolution.alreadyClosed === true
-                  ? '；飞书缺陷已关闭并写入解决信息'
-                  : `；飞书缺陷已更新为${String(feishuResolution.stateName ?? '已解决')}并写入解决信息`
-                : '；飞书缺陷已进入关闭队列'
+                ? feishuResolution.stateKey === 'CLOSED'
+                  ? '；飞书缺陷已处于已关闭状态，已补写解决信息'
+                  : feishuResolution.alreadyResolved === true
+                    ? '；飞书缺陷已处于已解决状态，已补写解决信息'
+                    : '；飞书缺陷已流转到已解决并写入解决信息'
+                : '；飞书缺陷已进入解决回写队列'
               : ''
           }${workspaceWarning ? `；${workspaceWarning}` : ''}`,
           ...(defectResolution ? { defectResolution } : {}),
@@ -1347,7 +1349,7 @@ async function main(): Promise<void> {
   if (args.push && args.noCommit) throw new Error('--push 不能与 --no-commit 同时使用')
   if (args.commitOnly && args.noCommit) throw new Error('--commit-only 不能与 --no-commit 同时使用')
   if (args.close && !args.push) {
-    throw new Error('自动关闭飞书缺陷必须在提交后推送代码，请同时启用 --push')
+    throw new Error('自动解决飞书缺陷必须在提交后推送代码，请同时启用 --push')
   }
   console.log('LOCAL_DELIVERY_STAGE:connectivity')
 
@@ -1759,7 +1761,7 @@ async function main(): Promise<void> {
           triggered: false,
           message: repository.buildEnabled
             ? '本次交付未选择执行系统编译，编译阶段保持未执行'
-            : '仓库已关闭推送后系统编译，本次交付跳过编译；提交、推送与缺陷关闭继续执行',
+            : '仓库已关闭推送后系统编译，本次交付跳过编译；提交、推送与飞书缺陷解决继续执行',
         }
       }
       if (internalBuild.triggered && internalBuild.build) {
@@ -1819,9 +1821,11 @@ async function main(): Promise<void> {
           defectResolution!,
         )
         console.log(
-          feishuResolution.alreadyClosed === true
+          feishuResolution.stateKey === 'CLOSED'
             ? '飞书缺陷已处于已关闭状态，已补写解决信息'
-            : `飞书缺陷已流转到${String(feishuResolution.stateName ?? '已关闭')}并写入解决信息`,
+            : feishuResolution.alreadyResolved === true
+              ? '飞书缺陷已处于已解决状态，已补写解决信息'
+              : `飞书缺陷已流转到${String(feishuResolution.stateName ?? '已解决')}并写入解决信息`,
         )
       }
       platformPipeline = await recordPlatformDelivery(

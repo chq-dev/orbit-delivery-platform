@@ -465,7 +465,7 @@ test('仓库可配置是否系统编译并绑定项目专属编译系统', () =>
   )
 })
 
-test('缺陷交付完成九个阶段并自动关闭、归档三类报告', () => {
+test('缺陷交付完成九个阶段并归档三类报告', () => {
   const workItem = createWorkItem(db, {
     type: 'defect',
     title: '升级后端口掉电',
@@ -511,7 +511,7 @@ test('缺陷交付完成九个阶段并自动关闭、归档三类报告', () =>
   assert.equal(reports[0].pipelineId, started.id)
   assert.equal(reports[0].total, 426)
   assert.equal(reports[0].suites.length, 4)
-  assert.equal(getWorkItem(db, workItemId).status, '已关闭')
+  assert.equal(getWorkItem(db, workItemId).status, '已交付')
 
   const repository = listRepositories(db)[0]
   assert.equal(repository.latestVersion, completed.version)
@@ -924,11 +924,11 @@ test('拒绝缺少真实代码与提交证据的本地交付回写', () => {
   )
 })
 
-test('自动关闭飞书缺陷要求代码已提交并推送成功', () => {
+test('自动解决飞书缺陷要求代码已提交并推送成功', () => {
   const item = createWorkItem(db, {
     type: 'defect',
     title: '关闭前置条件',
-    description: '未推送时不能关闭飞书缺陷',
+    description: '未推送时不能解决飞书缺陷',
     priority: '中',
     repoId: repositoryId,
     owner: '测试员',
@@ -954,16 +954,16 @@ test('自动关闭飞书缺陷要求代码已提交并推送成功', () => {
     (error: unknown) =>
       error instanceof AppError &&
       error.statusCode === 422 &&
-      /自动关闭飞书缺陷要求代码已提交并推送成功/.test(error.message),
+      /自动解决飞书缺陷要求代码已提交并推送成功/.test(error.message),
   )
 })
 
-test('关闭系统编译后仍完成推送并关闭飞书缺陷', () => {
+test('关闭系统编译后仍完成推送并解决飞书缺陷', () => {
   const imported = importWorkItems(db, [
     {
       type: 'defect',
-      title: '跳过编译后关闭缺陷',
-      description: '仓库关闭系统编译时，提交推送和缺陷关闭继续执行',
+      title: '跳过编译后解决缺陷',
+      description: '仓库关闭系统编译时，提交推送和飞书缺陷解决继续执行',
       priority: '高',
       repoId: repositoryId,
       owner: '飞书同步',
@@ -988,7 +988,7 @@ test('关闭系统编译后仍完成推送并关闭飞书缺陷', () => {
     pushed: true,
     autoClose: true,
     defectResolution,
-    summary: '代码已推送，仓库关闭系统编译，飞书缺陷已进入关闭队列',
+    summary: '代码已推送，仓库关闭系统编译，飞书缺陷已进入解决队列',
     stageResults: [
       { index: 0, status: 'success', log: '真实完成需求分析' },
       { index: 1, status: 'success', log: '真实生成设计报告' },
@@ -1007,15 +1007,15 @@ test('关闭系统编译后仍完成推送并关闭飞书缺陷', () => {
   assert.equal(run.autoClose, true)
   assert.equal(run.stages[5].status, 'pending')
   assert.match(run.stages[5].log ?? '', /仓库已关闭系统编译/)
-  assert.equal(getWorkItem(db, item.id).status, '已关闭')
+  assert.equal(getWorkItem(db, item.id).status, '已交付')
   assert.deepEqual(getWorkItem(db, item.id).defectResolution, defectResolution)
 })
 
-test('自动关闭飞书缺陷必须携带 Codex 生成的结构化解决信息', () => {
+test('自动解决飞书缺陷必须携带 Codex 生成的结构化解决信息', () => {
   const item = importWorkItems(db, [{
     type: 'defect',
     title: '缺少自动解决报告',
-    description: '验证飞书缺陷关闭前必须存在自动生成报告',
+    description: '验证飞书缺陷解决前必须存在自动生成报告',
     priority: '中',
     repoId: repositoryId,
     owner: '飞书同步',
@@ -1041,7 +1041,7 @@ test('自动关闭飞书缺陷必须携带 Codex 生成的结构化解决信息'
     (error: unknown) =>
       error instanceof AppError &&
       error.statusCode === 422 &&
-      /关闭飞书缺陷前必须生成是否遗留/.test(error.message),
+      /解决飞书缺陷前必须生成是否遗留/.test(error.message),
   )
 })
 
@@ -1170,7 +1170,7 @@ test('未启用自动提交时仍记录失败流水线而不是静默跳过回�
   assert.equal(getWorkItem(db, item.id).status, '待处理')
 })
 
-test('飞书绑定状态、Webhook 验签和缺陷关闭回写队列', () => {
+test('飞书绑定状态、Webhook 验签和缺陷解决回写队列', () => {
   const pluginSecret = 'feishu-plugin-secret-test'
   const webhookSecret = 'feishu-webhook-secret-test'
   const encryptedPlugin = vault.encrypt(pluginSecret)
@@ -1236,8 +1236,8 @@ test('飞书绑定状态、Webhook 验签和缺陷关闭回写队列', () => {
   const imported = importWorkItems(db, [
     {
       type: 'defect',
-      title: '飞书缺陷关闭回写',
-      description: '验证交付完成后写入飞书回写队列',
+      title: '飞书缺陷解决回写',
+      description: '验证交付完成后写入飞书解决回写队列',
       priority: '高',
       repoId: repositoryId,
       owner: '飞书同步',
@@ -1264,7 +1264,7 @@ test('飞书绑定状态、Webhook 验签和缺陷关闭回写队列', () => {
   })
   for (let index = 0; index < 9; index += 1) advancePipeline(db, started.id)
 
-  assert.equal(getWorkItem(db, feishuDefect.id).status, '已关闭')
+  assert.equal(getWorkItem(db, feishuDefect.id).status, '已交付')
   const outbox = db
     .prepare(
       `SELECT external_id, action, status, resolution_json
@@ -1381,7 +1381,7 @@ test('飞书连接配置会校验权限并加密保存凭据', async () => {
       requirementTypeKey: 'story',
       defectTypeKey: 'issue',
       defaultOwner: '飞书连接测试',
-      closeTransitionId: '654321',
+      closeTransitionId: '123456',
       webhookSecret: 'connect-callback-token',
     })
     assert.equal(connected.connected, true)
@@ -1401,7 +1401,7 @@ test('飞书连接配置会校验权限并加密保存凭据', async () => {
     }
     assert.notEqual(row.plugin_secret_ciphertext, 'connect-plugin-secret')
     assert.notEqual(row.webhook_secret_ciphertext, 'connect-callback-token')
-    assert.equal(row.close_transition_id, '654321')
+    assert.equal(row.close_transition_id, '123456')
 
     const updatedWithoutWebhookSecret = await connectFeishu(db, vault, {
       pluginId: 'plug-connect',
@@ -1412,7 +1412,7 @@ test('飞书连接配置会校验权限并加密保存凭据', async () => {
       requirementTypeKey: 'story',
       defectTypeKey: 'issue',
       defaultOwner: '飞书连接测试',
-      closeTransitionId: '654321',
+      closeTransitionId: '123456',
       webhookSecret: '',
     })
     const preserved = db

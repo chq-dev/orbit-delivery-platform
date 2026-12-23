@@ -19,7 +19,7 @@ function json(response: ServerResponse, payload: unknown): void {
   response.end(JSON.stringify(payload))
 }
 
-test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转', async () => {
+test('飞书项目客户端完成鉴权、同步、字段映射和已解决流转', async () => {
   const calls: Array<{ method: string; path: string; token?: string; userKey?: string; body: Record<string, unknown> }> = []
   let issueState = 'OPEN'
   const server = createServer(async (request, response) => {
@@ -219,14 +219,16 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
     )
     assert.equal(inbox.items[1].description, '来自飞书的缺陷描述')
 
-    const firstClose = await client.closeWorkItem('rjcloud', 'issue', '201', '123456')
-    assert.equal(firstClose.stateKey, 'CLOSED')
-    assert.equal(firstClose.alreadyClosed, false)
-    assert.deepEqual(firstClose.transitionIds, ['123456', '654321'])
-    const alreadyClosed = await client.closeWorkItem('rjcloud', 'issue', '201')
-    assert.equal(alreadyClosed.stateKey, 'CLOSED')
-    assert.equal(alreadyClosed.alreadyClosed, true)
-    assert.deepEqual(alreadyClosed.transitionIds, [])
+    const firstResolve = await client.resolveWorkItem('rjcloud', 'issue', '201', '123456')
+    assert.equal(firstResolve.stateKey, 'RESOLVED')
+    assert.equal(firstResolve.alreadyResolved, false)
+    assert.equal(firstResolve.alreadyClosed, false)
+    assert.deepEqual(firstResolve.transitionIds, ['123456'])
+    const alreadyResolved = await client.resolveWorkItem('rjcloud', 'issue', '201')
+    assert.equal(alreadyResolved.stateKey, 'RESOLVED')
+    assert.equal(alreadyResolved.alreadyResolved, true)
+    assert.equal(alreadyResolved.alreadyClosed, false)
+    assert.deepEqual(alreadyResolved.transitionIds, [])
     const metadata = await client.getWorkItemFieldMetadata('issue')
     const resolutionFields = buildFeishuResolutionFields(metadata, {
       legacyBug: false,
@@ -237,25 +239,26 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
     })
     assert.equal(resolutionFields.length, 5)
     issueState = 'OPEN'
-    const closeWithResolution = await client.closeWorkItem(
+    const resolveWithResolution = await client.resolveWorkItem(
       'rjcloud',
       'issue',
       '201',
       '123456',
       resolutionFields,
     )
-    assert.equal(closeWithResolution.stateKey, 'CLOSED')
-    assert.deepEqual(closeWithResolution.transitionIds, ['123456', '654321'])
+    assert.equal(resolveWithResolution.stateKey, 'RESOLVED')
+    assert.equal(resolveWithResolution.alreadyResolved, false)
+    assert.equal(resolveWithResolution.alreadyClosed, false)
+    assert.deepEqual(resolveWithResolution.transitionIds, ['123456'])
     assert.equal(
       calls.filter((call) => call.path.endsWith('/workflow/query')).length,
-      4,
+      2,
     )
     const stateChanges = calls.filter((call) => call.path.endsWith('/node/state_change'))
-    assert.equal(stateChanges.length, 4)
+    assert.equal(stateChanges.length, 2)
     assert.equal(stateChanges[0].body.transition_id, 123456)
-    assert.equal(stateChanges[1].body.transition_id, 654321)
-    assert.equal(stateChanges[2].body.transition_id, 123456)
-    assert.deepEqual(stateChanges[2].body.fields, [
+    assert.equal(stateChanges[1].body.transition_id, 123456)
+    assert.deepEqual(stateChanges[1].body.fields, [
       { field_key: 'field_880d7e', field_value: { label: '否', value: 'legacy-no' } },
       {
         field_key: 'field_e34974',
@@ -265,14 +268,11 @@ test('飞书项目客户端完成鉴权、同步、字段映射和关闭流转',
       { field_key: 'field_462c75', field_value: '空值未校验' },
       { field_key: 'field_b70e69', field_value: '影响配置页面提交' },
     ])
-    assert.equal(stateChanges[3].body.transition_id, 654321)
-    assert.deepEqual(stateChanges[3].body.fields, [
-      {
-        field_key: 'field_7999fc',
-        field_value: { label: '是', value: '9p3qi9dre' },
-      },
-    ])
-
+    assert.equal(stateChanges.some((call) => call.body.transition_id === 654321), false)
+    assert.equal(
+      stateChanges.some((call) => JSON.stringify(call.body.fields ?? []).includes('field_7999fc')),
+      false,
+    )
     const authorizedCalls = calls.filter((call) => !call.path.endsWith('/plugin_token'))
     assert.ok(authorizedCalls.length > 0)
     assert.equal(authorizedCalls.every((call) => call.token === 'plugin-token'), true)

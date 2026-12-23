@@ -250,14 +250,14 @@ function normalizedInput(input: FeishuConnectInput) {
   const requirementTypeKey = requiredText(input.requirementTypeKey, '需求类型 Key', { max: 100 })
   const defectTypeKey = requiredText(input.defectTypeKey, '缺陷类型 Key', { max: 100 })
   const defaultOwner = optionalText(input.defaultOwner, '默认负责人', 100) ?? '飞书同步'
-  const closeTransitionId = optionalText(input.closeTransitionId, '关闭流转 ID', 100)
+  const closeTransitionId = optionalText(input.closeTransitionId, '已解决流转 ID', 100)
   const webhookSecret = optionalText(input.webhookSecret, 'Webhook 密钥', 2_000)
 
   if (requirementTypeKey === defectTypeKey) {
     throw unprocessable('需求类型 Key 和缺陷类型 Key 不能相同')
   }
   if (closeTransitionId && !/^\d+$/.test(closeTransitionId)) {
-    throw unprocessable('关闭流转 ID 必须是数字')
+    throw unprocessable('已解决流转 ID 必须是数字')
   }
 
   return {
@@ -628,7 +628,7 @@ export function disconnectFeishu(
   return getFeishuStatus(db, ownerUserId)
 }
 
-export function enqueueFeishuCloseOutbox(db: AppDatabase, workItemId: string): void {
+export function enqueueFeishuCloseOutbox(db: AppDatabase, workItemId: string): boolean {
   const item = db
     .prepare(
       `SELECT type, source, external_id, owner_user_id, delivery_resolution
@@ -643,7 +643,9 @@ export function enqueueFeishuCloseOutbox(db: AppDatabase, workItemId: string): v
         delivery_resolution: string | null
       }
     | undefined
-  if (!item || item.type !== 'defect' || item.source !== 'feishu' || !item.external_id) return
+  if (!item || item.type !== 'defect' || item.source !== 'feishu' || !item.external_id) {
+    return false
+  }
 
   let resolution: DefectResolution | undefined
   try {
@@ -664,7 +666,7 @@ export function enqueueFeishuCloseOutbox(db: AppDatabase, workItemId: string): v
        ORDER BY created_at ASC, id ASC LIMIT 1`,
     )
     .get(item.owner_user_id) as { id: string } | undefined
-  if (!integration) return
+  if (!integration) return false
 
   const now = nowIso()
   db.prepare(
@@ -690,6 +692,7 @@ export function enqueueFeishuCloseOutbox(db: AppDatabase, workItemId: string): v
     now,
     now,
   )
+  return true
 }
 
 function splitExternalId(
@@ -758,7 +761,7 @@ export async function processFeishuOutbox(
             '飞书缺陷字段配置不完整，未能匹配是否遗留、是否修订引入、解决方案、根因分析和影响面',
           )
         }
-        await client.closeWorkItem(
+        await client.resolveWorkItem(
           target.projectKey,
           target.typeKey,
           target.workItemId,

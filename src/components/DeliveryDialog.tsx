@@ -881,7 +881,7 @@ export function DeliveryDialog({
     ) {
       notify(
         '服务器执行无法回写飞书',
-        '当前飞书使用 Meegle CLI 外部授权，只有本机执行客户端持有登录态；请改用当前 Mac 执行，或取消自动关闭缺陷',
+        '当前飞书使用 Meegle CLI 外部授权，只有本机执行客户端持有登录态；请改用当前 Mac 执行，或取消自动解决飞书缺陷',
         'warning',
       )
       return
@@ -1710,7 +1710,7 @@ export function DeliveryDialog({
                 <strong>执行系统编译</strong>
                 <small>
                   {selectedRepo && selectedRepo.buildEnabled === false
-                    ? '仓库已关闭“推送后执行系统编译”；本次交付跳过编译，提交、推送与缺陷关闭继续执行'
+                    ? '仓库已关闭“推送后执行系统编译”；本次交付跳过编译，提交、推送与飞书缺陷解决继续执行'
                     : selectedBuildAccount
                     ? `${selectedBuildAccount.label} · ${selectedBuildAccount.serviceUrl}；关闭后本次交付不触发编译`
                     : '当前项目未绑定带服务地址的编译系统，请先到代码仓库配置'}
@@ -1726,11 +1726,11 @@ export function DeliveryDialog({
               />
               <span className="custom-check" />
               <span>
-                <strong>自动关闭缺陷</strong>
+                <strong>自动解决飞书缺陷</strong>
                 <small>
                   {externalFeishuWriteback && serverExecution
-                    ? '当前飞书登录态只在本机客户端；请改用当前 Mac 执行后才能自动关闭'
-                    : '交付完成后自动生成解决方案、根因和影响面，并将飞书缺陷流转为已关闭'}
+                    ? '当前飞书登录态只在本机客户端；请改用当前 Mac 执行后才能自动解决飞书缺陷'
+                    : '交付完成后自动生成解决方案、根因和影响面，并将飞书缺陷流转为已解决'}
                 </small>
               </span>
             </label>
@@ -1832,7 +1832,7 @@ export function DeliveryDialog({
             </div>
             <div>
               <GitMerge size={15} />
-              <span>检查证据 · 提交推送 · 回写并关闭缺陷</span>
+              <span>检查证据 · 提交推送 · 回写并解决飞书缺陷</span>
               <small>验证通过后推送本机实际分支，并按配置追加编译与设备升级</small>
             </div>
           </div>

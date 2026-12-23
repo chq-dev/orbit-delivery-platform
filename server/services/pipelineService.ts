@@ -33,7 +33,7 @@ export const stageDefinitions: StageDefinition[] = [
   { key: 'build', name: '自动编译', description: '触发编译系统构建版本' },
   { key: 'upgrade', name: '设备升级', description: '推送固件到 AC/AP 或交换机并完成升级' },
   { key: 'test', name: '自动化测试', description: '执行冒烟与全量回归测试' },
-  { key: 'report', name: '回写并关闭缺陷', description: '写入真实 commit 与阶段结果，并按授权提交飞书缺陷关闭' },
+  { key: 'report', name: '回写并解决缺陷', description: '写入真实 commit 与阶段结果，并按授权将飞书缺陷流转为已解决' },
 ]
 
 export const CLIENT_DELIVERY_TRIGGER = '客户端本地交付'
@@ -238,7 +238,7 @@ export function startPipeline(db: AppDatabase, rawInput: StartPipelineInput): Pi
   const workItemId = requiredText(rawInput.workItemId, '工作项', { max: 200 })
   const triggeredBy = optionalText(rawInput.triggeredBy, '触发人', 100) ?? '系统'
   const autoCommit = booleanValue(rawInput.autoCommit, '自动提交', true)
-  const autoClose = booleanValue(rawInput.autoClose, '自动关闭缺陷', true)
+  const autoClose = booleanValue(rawInput.autoClose, '自动解决飞书缺陷', true)
 
   const pipelineId = db.transaction(() => {
     const workItem = db
@@ -537,22 +537,20 @@ function advancePipelineOnce(db: AppDatabase, id: string): PipelineRun {
       .get(row.work_item_id) as { type: WorkItemType; status: string } | undefined
     if (!workItem) throw notFound('关联工作项')
 
-    const finalStatus =
-      workItem.type === 'defect' && row.auto_close === 1 ? '已关闭' : '已交付'
-    db.prepare('UPDATE work_items SET status = ?, updated_at = ? WHERE id = ?').run(
-      finalStatus,
+    db.prepare("UPDATE work_items SET status = '已交付', updated_at = ? WHERE id = ?").run(
       now,
       row.work_item_id,
     )
-    if (finalStatus === '已关闭') enqueueFeishuCloseOutbox(db, row.work_item_id)
+    const resolutionQueued =
+      workItem.type === 'defect' &&
+      row.auto_close === 1 &&
+      enqueueFeishuCloseOutbox(db, row.work_item_id)
     db.prepare(
       'UPDATE repositories SET latest_version = ?, last_sync = ?, updated_at = ? WHERE id = ?',
     ).run(row.version, now, now, row.repo_id)
 
-    const reportLog = `${
-      finalStatus === '已关闭'
-        ? `报告已归档，缺陷 ${row.work_item_id} 已自动关闭`
-        : `报告已归档，工作项 ${row.work_item_id} 已标记交付`
+    const reportLog = `报告已归档，工作项 ${row.work_item_id} 已标记交付${
+      resolutionQueued ? '；飞书缺陷已进入解决回写队列' : ''
     }${pushSummary}`
     db.prepare(
       `UPDATE pipeline_stages SET log = ? WHERE pipeline_id = ? AND stage_index = ?`,

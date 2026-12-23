@@ -70,7 +70,7 @@ export function WorkItemDialog({
             ) : (
               <AlertCircle size={15} />
             )}
-            {type === 'requirement' ? '创建后可一键发起交付' : '修复完成后可自动关闭缺陷'}
+            {type === 'requirement' ? '创建后可一键发起交付' : '修复完成后可自动解决飞书缺陷'}
           </span>
           <div className="modal-footer-actions">
             <button className="btn btn-secondary" onClick={onClose}>

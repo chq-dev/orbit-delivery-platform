@@ -1785,14 +1785,24 @@ async function executeLocalDelivery(
       feishuResolution && typeof feishuResolution.stateKey === 'string'
         ? feishuResolution.stateKey.toUpperCase()
         : ''
-    const feishuClosed = feishuStateKey === 'CLOSED'
-    const closeQueued = request.autoClose && platformPipeline.autoClose === true && !feishuClosed
+    const feishuResolved =
+      feishuStateKey === 'RESOLVED' ||
+      feishuStateKey === 'CLOSED' ||
+      feishuResolution?.alreadyResolved === true
+    const resolutionQueued =
+      request.autoClose && platformPipeline.autoClose === true && !feishuResolved
     setStep(
       job,
       'writeback',
       'success',
       `平台流水线 ${platformPipeline.id}${
-        feishuClosed ? '；飞书缺陷已关闭' : closeQueued ? '；飞书缺陷已进入关闭队列' : ''
+        feishuStateKey === 'CLOSED'
+          ? '；飞书缺陷已处于已关闭状态'
+          : feishuResolved
+            ? '；飞书缺陷已解决'
+            : resolutionQueued
+              ? '；飞书缺陷已进入解决回写队列'
+              : ''
       }`,
     )
     job.status = 'succeeded'

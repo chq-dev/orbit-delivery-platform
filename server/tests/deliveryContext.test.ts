@@ -262,7 +262,7 @@ test('需求交付命令下发前由服务端再次校验上下文', async () =>
     assert.equal(invalidPayload.error?.code, 'VALIDATION_ERROR')
     assert.match(
       invalidPayload.error?.message ?? '',
-      /自动关闭飞书缺陷需要启用提交后推送/,
+      /自动解决飞书缺陷需要启用提交后推送/,
     )
   } finally {
     if (server) await new Promise<void>((resolve) => server?.close(() => resolve()))

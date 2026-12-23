@@ -93,7 +93,7 @@ test('代理心跳保留截图接收能力，供页面提前校验', () => {
   })
 })
 
-test('自动关闭缺陷拒绝未上报解决信息生成能力的旧代理', () => {
+test('自动解决缺陷拒绝未上报解决信息生成能力的旧代理', () => {
   const db = createDatabase({ filename: ':memory:' })
   try {
     recordFeishuAgentHeartbeat(db, testClient)

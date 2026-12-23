@@ -56,17 +56,10 @@ function scalarText(value: unknown): string {
   return ''
 }
 
-const CLOSE_INTRODUCED_TEST_FIELD = {
-  key: 'field_7999fc',
-  yesOptionId: '9p3qi9dre',
-  noOptionId: 'a6_qt0367',
-} as const
-
 interface MeegleStateTransition {
   transitionId: string
   stateKey: string
   stateName: string
-  confirmFieldKeys: Set<string>
 }
 
 function readState(payload: unknown): { key: string; name: string } {
@@ -81,22 +74,11 @@ function readTransitions(payload: unknown): MeegleStateTransition[] {
   const list = isRecord(payload) && Array.isArray(payload.transition)
     ? payload.transition.filter(isRecord)
     : []
-  return list.map((item) => {
-    const confirmForm = Array.isArray(item.confirm_form)
-      ? item.confirm_form.filter(isRecord)
-      : []
-    const confirmFieldKeys = new Set(
-      confirmForm
-        .map((field) => scalarText(field.key ?? field.field_key))
-        .filter(Boolean),
-    )
-    return {
-      transitionId: scalarText(item.id ?? item.transition_id),
-      stateKey: scalarText(item.state_key ?? item.stateKey),
-      stateName: scalarText(item.state_name ?? item.stateName),
-      confirmFieldKeys,
-    }
-  })
+  return list.map((item) => ({
+    transitionId: scalarText(item.id ?? item.transition_id),
+    stateKey: scalarText(item.state_key ?? item.stateKey),
+    stateName: scalarText(item.state_name ?? item.stateName),
+  }))
 }
 
 function isResolvedState(key: string, name: string): boolean {
@@ -105,25 +87,6 @@ function isResolvedState(key: string, name: string): boolean {
 
 function isClosedState(key: string, name: string): boolean {
   return key.toUpperCase() === 'CLOSED' || /已关闭|^关闭$|^closed$/i.test(name.trim())
-}
-
-function hasFieldValue(payload: unknown, fieldKey: string): boolean {
-  if (!isRecord(payload)) return false
-  const lists = [
-    payload.work_item_fields,
-    payload.fields,
-    payload.field_values,
-    payload.work_item_attribute,
-  ]
-  for (const list of lists) {
-    if (!Array.isArray(list)) continue
-    for (const item of list.filter(isRecord)) {
-      const key = scalarText(item.key ?? item.field_key ?? item.fieldKey)
-      if (key !== fieldKey) continue
-      if (scalarText(item.value ?? item.field_value ?? item.fieldValue)) return true
-    }
-  }
-  return false
 }
 
 export function buildMeegleResolutionFields(
@@ -184,9 +147,9 @@ export function resolveMeegleDefect(
     '--work-item-type',
     target.typeKey,
   ])
-  let transitionsPayload = listTransitions()
+  const transitionsPayload = listTransitions()
   let currentState = readState(transitionsPayload)
-  let transitions = readTransitions(transitionsPayload)
+  const transitions = readTransitions(transitionsPayload)
   const metadata = runner([
     'workitem',
     'meta-fields',
@@ -221,103 +184,52 @@ export function resolveMeegleDefect(
     transitionId,
   ])
 
-  if (isClosedState(currentState.key, currentState.name)) {
+  const alreadyResolved = isResolvedState(currentState.key, currentState.name)
+  const alreadyClosed = isClosedState(currentState.key, currentState.name)
+  if (alreadyResolved || alreadyClosed) {
     updateResolutionFields()
     return {
-      alreadyClosed: true,
+      alreadyClosed,
       alreadyResolved: true,
       fieldsUpdated: true,
-      stateKey: 'CLOSED',
-      stateName: currentState.name || '已关闭',
+      stateKey: alreadyClosed ? 'CLOSED' : 'RESOLVED',
+      stateName: currentState.name || (alreadyClosed ? '已关闭' : '已解决'),
+      transitionIds: [],
     }
+  }
+
+  const resolutionTransition = transitions.find((candidate) =>
+    isResolvedState(candidate.stateKey, candidate.stateName),
+  )
+  if (!resolutionTransition) {
+    const stateLabel = currentState.name || currentState.key || '未知'
+    throw new Error(`飞书缺陷工作流中未找到流转到“已解决”的操作（当前状态：${stateLabel}）`)
+  }
+  if (!resolutionTransition.transitionId) {
+    throw new Error('飞书缺陷“已解决”流转缺少 transition_id')
   }
 
   updateResolutionFields()
-  const transitionIds: string[] = []
-  let resolutionTransitionId: string | undefined
-  const alreadyResolved = isResolvedState(currentState.key, currentState.name)
-
-  if (!alreadyResolved) {
-    const resolutionTransition = transitions.find((candidate) =>
-      isResolvedState(candidate.stateKey, candidate.stateName),
-    )
-    if (!resolutionTransition) {
-      throw new Error('飞书缺陷工作流中未找到流转到“已解决”的操作')
-    }
-    if (!resolutionTransition.transitionId) {
-      throw new Error('飞书缺陷“已解决”流转缺少 transition_id')
-    }
-    resolutionTransitionId = resolutionTransition.transitionId
-    transitionState(resolutionTransitionId)
-    transitionIds.push(resolutionTransitionId)
-    transitionsPayload = listTransitions()
-    currentState = readState(transitionsPayload)
-    transitions = readTransitions(transitionsPayload)
-    if (isClosedState(currentState.key, currentState.name)) {
-      return {
-        alreadyClosed: false,
-        alreadyResolved: false,
-        fieldsUpdated: true,
-        stateKey: 'CLOSED',
-        stateName: currentState.name || '已关闭',
-        transitionId: resolutionTransitionId,
-        transitionIds,
-        resolutionTransitionId,
-      }
-    }
-  }
-
-  const closeTransition = transitions.find((candidate) =>
-    isClosedState(candidate.stateKey, candidate.stateName),
-  )
-  if (!closeTransition) {
-    const stateLabel = currentState.name || currentState.key || '未知'
-    throw new Error(`飞书缺陷工作流中未找到流转到“已关闭”的操作（当前状态：${stateLabel}）`)
-  }
-  if (!closeTransition.transitionId) {
-    throw new Error('飞书缺陷“已关闭”流转缺少 transition_id')
-  }
-
-  if (closeTransition.confirmFieldKeys.has(CLOSE_INTRODUCED_TEST_FIELD.key)) {
-    const detail = runner([
-      'workitem',
-      'get',
-      '--project-key',
-      target.projectKey,
-      '--work-item-id',
-      target.workItemId,
-      '--fields',
-      JSON.stringify([CLOSE_INTRODUCED_TEST_FIELD.key]),
-    ])
-    if (!hasFieldValue(detail, CLOSE_INTRODUCED_TEST_FIELD.key)) {
-      updateFields([{
-        field_key: CLOSE_INTRODUCED_TEST_FIELD.key,
-        field_value: resolution.introduced
-          ? CLOSE_INTRODUCED_TEST_FIELD.yesOptionId
-          : CLOSE_INTRODUCED_TEST_FIELD.noOptionId,
-      }])
-    }
-  }
-
-  const closeTransitionId = closeTransition.transitionId
-  const result = transitionState(closeTransitionId)
-  transitionIds.push(closeTransitionId)
+  const resolutionTransitionId = resolutionTransition.transitionId
+  const result = transitionState(resolutionTransitionId)
   const confirmedPayload = listTransitions()
   const confirmedState = readState(confirmedPayload)
-  if (!isClosedState(confirmedState.key, confirmedState.name)) {
+  if (
+    !isResolvedState(confirmedState.key, confirmedState.name) &&
+    !isClosedState(confirmedState.key, confirmedState.name)
+  ) {
     const stateLabel = confirmedState.name || confirmedState.key || '未知'
-    throw new Error(`飞书缺陷关闭流转已提交，但当前状态仍为：${stateLabel}`)
+    throw new Error(`飞书缺陷解决流转已提交，但当前状态仍为：${stateLabel}`)
   }
   return {
-    alreadyClosed: false,
-    alreadyResolved,
+    alreadyClosed: isClosedState(confirmedState.key, confirmedState.name),
+    alreadyResolved: false,
     fieldsUpdated: true,
-    stateKey: 'CLOSED',
-    stateName: confirmedState.name || closeTransition.stateName || '已关闭',
-    transitionId: closeTransitionId,
-    transitionIds,
-    ...(resolutionTransitionId ? { resolutionTransitionId } : {}),
-    closeTransitionId,
+    stateKey: isClosedState(confirmedState.key, confirmedState.name) ? 'CLOSED' : 'RESOLVED',
+    stateName: confirmedState.name || resolutionTransition.stateName || '已解决',
+    transitionId: resolutionTransitionId,
+    transitionIds: [resolutionTransitionId],
+    resolutionTransitionId,
     result: isRecord(result) ? result : undefined,
   }
 }
