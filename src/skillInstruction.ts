@@ -16,6 +16,14 @@ export interface LocalSkillDeliveryContext {
   screenshotPaths?: string[]
 }
 
+const skillExecutionLoggingProtocol = [
+  'Skill execution logging protocol: every time a Skill is actually executed in this run, print ORBIT_SKILL_EVENT lines to stdout at start and finish; do not invent events for Skills that did not run.',
+  'ORBIT_SKILL_EVENT:{"phase":"start","skillKey":"...","skillName":"...","stage":"..."}',
+  'ORBIT_SKILL_EVENT:{"phase":"finish","skillKey":"...","skillName":"...","stage":"...","status":"success|failed|skipped","detail":"...","evidence":"..."}',
+  'A finish event must include a stable skillKey (for example aicr-commit) and status (success, failed, or skipped). evidence must identify a reviewable file, command, tool result, report path, or commit hash; a model statement alone is not evidence. Success without evidence is recorded as unknown.',
+  'If a Skill is unavailable in this Codex session, record skipped or do not report it, and never mark it success. Each Skill execution must emit its own start and finish events.',
+].join('\n')
+
 export function buildLocalSkillInstruction(
   item: WorkItem,
   repository?: Repository,
@@ -92,6 +100,7 @@ export function buildLocalSkillInstruction(
     `Read the project-provided AICR skill contract before relying on it; the sme-main copies are:\n- ${projectSkillPaths}`,
     'If /aicr-commit is not exposed in this Codex session, follow its contract manually and never claim that the skill ran.',
     'If a named organization skill is unavailable in the current Codex session, follow that stage contract manually and never claim the skill ran.',
+    skillExecutionLoggingProtocol,
     `SME Web specialties (select only what the task needs): ${smeSkillSpecialties.web.join(', ')}.`,
     `SME Lua specialty: ${smeSkillSpecialties.lua.join(', ')}. SME local entries: ${smeSkillSpecialties.local.join(', ')}.`,
     `SME mode-switch LDD design reference: ${modeSwitchLddPath}`,

@@ -2,6 +2,11 @@ import { execFile } from 'node:child_process'
 import type { Priority, WorkItemStatus, WorkItemType } from '../domain/types.js'
 import { nowIso } from '../domain/time.js'
 import type { SyncedFeishuWorkItem } from './workItemService.js'
+import {
+  hasPersonStructure,
+  mergePersonDisplayText,
+  personDisplayText,
+} from './personDisplay.js'
 
 const DEFAULT_PAGE_SIZE = 50
 const MAX_PAGES = 100
@@ -13,6 +18,8 @@ const IDENTIFIER_PATTERN = /^[A-Za-z0-9_]+$/
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const DEFAULT_REQUIREMENT_PROJECT_FIELD = 'field_c7834f'
 const DEFAULT_DEFECT_PROJECT_FIELD = 'field_e1d325'
+const NUMERIC_USER_KEY_PATTERN = /^\d{8,}$/
+const USER_NAME_BATCH_SIZE = 20
 
 export interface MeegleCommandResult {
   stdout: string
@@ -42,6 +49,11 @@ export interface MeegleSyncConfig {
   retryDelayMs?: number
   env?: NodeJS.ProcessEnv
 }
+
+export type MeegleCommandConfig = Pick<
+  MeegleSyncConfig,
+  'command' | 'host' | 'projectKey' | 'retryAttempts' | 'retryDelayMs' | 'env'
+>
 
 export interface MeegleFetchResult {
   items: SyncedFeishuWorkItem[]
@@ -156,15 +168,7 @@ function moqlValueText(value: unknown): string {
     return scalarText(keyLabel.label ?? keyLabel.key)
   }
   const users = value.user_value_list
-  if (Array.isArray(users)) {
-    return users
-      .map((entry) => {
-        if (!isRecord(entry)) return scalarText(entry)
-        return scalarText(entry.name_cn ?? entry.name_en ?? entry.email ?? entry.user_key)
-      })
-      .filter(Boolean)
-      .join(',')
-  }
+  if (Array.isArray(users)) return personDisplayText(users)
   return scalarText(value)
 }
 
@@ -199,7 +203,8 @@ function collectWorkItemRows(value: unknown, rows: Map<string, Record<string, un
       const key = scalarText(field.key ?? field.field_key)
       const fieldName = scalarText(field.name)
       if (!key && !fieldName) continue
-      const value = moqlValueText(field.value ?? field.field_value)
+      const fieldValue = field.value ?? field.field_value
+      const value = hasPersonStructure(fieldValue) ? fieldValue : moqlValueText(fieldValue)
       if (key) normalized[key] = value
       if (fieldName) normalized[fieldName] = value
     }
@@ -396,7 +401,7 @@ function buildMql(
     '`updated_at`',
   ]
   if (projectField) fields.push(`\`${projectField}\``)
-  if (onlyAssignedToCurrentUser) fields.push('all_participate_persons()')
+  fields.push('all_participate_persons()')
   const conditions: string[] = []
   if (onlyAssignedToCurrentUser) {
     conditions.push('array_contains(all_participate_persons(), current_login_user())')
@@ -430,6 +435,7 @@ export function buildMeegleWorkItemMql(
     '`updated_at`',
   ]
   if (projectField) fields.push(`\`${projectField}\``)
+  fields.push('all_participate_persons()')
   const conditions: string[] = []
   const since = filter.since?.trim()
   if (since) {
@@ -461,7 +467,7 @@ function shouldRetryMeegleResult(result: MeegleCommandResult): boolean {
   return retryableFailureText(`${result.stderr}\n${result.stdout}`)
 }
 
-function retryDelay(config: MeegleSyncConfig, failedAttempt: number): number {
+function retryDelay(config: MeegleCommandConfig, failedAttempt: number): number {
   const base = Math.min(
     MAX_RETRY_DELAY_MS,
     Math.max(0, Math.trunc(config.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS)),
@@ -470,7 +476,7 @@ function retryDelay(config: MeegleSyncConfig, failedAttempt: number): number {
 }
 
 async function runMeegle(
-  config: MeegleSyncConfig,
+  config: MeegleCommandConfig,
   args: string[],
   runner: MeegleCommandRunner,
 ): Promise<MeegleExecutionResult> {
@@ -495,7 +501,7 @@ async function runMeegle(
 }
 
 async function runMeegleJson(
-  config: MeegleSyncConfig,
+  config: MeegleCommandConfig,
   args: string[],
   runner: MeegleCommandRunner,
 ): Promise<unknown> {
@@ -693,6 +699,25 @@ function textFromFields(value: unknown, keys: string[]): string {
   return ''
 }
 
+function personFromFields(value: unknown, keys: string[]): string {
+  if (!isRecord(value)) return ''
+  for (const key of keys) {
+    const direct = personDisplayText(value[key])
+    if (direct) return direct
+  }
+  const fields = value.fields ?? value.field_values ?? value.work_item_fields ?? value.custom_fields
+  if (Array.isArray(fields)) {
+    for (const field of fields) {
+      if (!isRecord(field)) continue
+      const key = scalarText(field.field_key ?? field.key ?? field.name)
+      if (!keys.includes(key)) continue
+      const text = personDisplayText(field.field_value ?? field.value ?? field.text ?? field.label)
+      if (text) return text
+    }
+  }
+  return ''
+}
+
 function multiTextFromFields(value: unknown, keys: string[]): string {
   if (!isRecord(value)) return ''
   for (const key of keys) {
@@ -789,7 +814,7 @@ function mapWorkItem(
 
   const description = textFromFields(raw, ['description', 'desc', 'detail', 'content']) || title
   const priorityText = textFromFields(raw, ['priority', 'priority_key', 'priority_level', 'severity'])
-  const owner = textFromFields(raw, [
+  const owner = personFromFields(raw, [
     'current_status_operator',
     'owner',
     'assignee',
@@ -797,7 +822,11 @@ function mapWorkItem(
     'user_key',
     'created_by',
   ])
-  const participants = textFromFields(raw, ['全部人员', 'all_participate_persons'])
+  const participants = personFromFields(raw, [
+    'all_participate_persons',
+    '全部人员',
+    'participants',
+  ])
   const feishuStatus = textFromFields(raw, ['work_item_status', 'status', 'state'])
   const projectLine = normalizeMultiText(
     projectField ? multiTextFromFields(raw, [projectField]) : '',
@@ -820,6 +849,122 @@ function mapWorkItem(
   }
 }
 
+function explicitMeegleUserName(record: Record<string, unknown>): string {
+  for (const key of ['name_cn', 'name_en', 'display_name', 'name', 'email'] as const) {
+    const text = scalarText(record[key])
+    if (text) return text
+  }
+  return ''
+}
+
+function collectMeegleUserNames(value: unknown, names: Map<string, string>): void {
+  if (Array.isArray(value)) {
+    for (const entry of value) collectMeegleUserNames(entry, names)
+    return
+  }
+  if (!isRecord(value)) return
+  const userKey = scalarText(value.user_key ?? value.userKey)
+  if (NUMERIC_USER_KEY_PATTERN.test(userKey)) {
+    const name = explicitMeegleUserName(value)
+    if (name) names.set(userKey, name)
+  }
+  for (const entry of Object.values(value)) collectMeegleUserNames(entry, names)
+}
+
+function numericPersonKeys(items: readonly SyncedFeishuWorkItem[]): string[] {
+  const keys = new Set<string>()
+  for (const item of items) {
+    for (const field of [item.owner, item.participants ?? '']) {
+      for (const token of field.split(/[,，]/)) {
+        const key = token.trim()
+        if (NUMERIC_USER_KEY_PATTERN.test(key)) keys.add(key)
+      }
+    }
+  }
+  return [...keys]
+}
+
+function replaceNumericPersonKeys(
+  value: string,
+  names: ReadonlyMap<string, string>,
+): string {
+  const tokens = value
+    .split(/[,，]/)
+    .map((token) => token.trim())
+    .filter(Boolean)
+    .map((token) => {
+      const name = names.get(token)
+      return name || token
+    })
+  return mergePersonDisplayText(...tokens)
+}
+
+export async function resolveMeegleUserNames(
+  config: MeegleCommandConfig,
+  userKeys: readonly string[],
+  runner: MeegleCommandRunner = defaultMeegleCommandRunner,
+  warnings?: string[],
+): Promise<Map<string, string>> {
+  const keys = [
+    ...new Set(
+      userKeys
+        .map((key) => key.trim())
+        .filter((key) => NUMERIC_USER_KEY_PATTERN.test(key)),
+    ),
+  ]
+  const resolvedNames = new Map<string, string>()
+  for (let index = 0; index < keys.length; index += USER_NAME_BATCH_SIZE) {
+    const chunk = keys.slice(index, index + USER_NAME_BATCH_SIZE)
+    try {
+      const payload = await runMeegleJson(
+        config,
+        [
+          'user',
+          'search',
+          '--project-key',
+          config.projectKey,
+          '--user-keys',
+          chunk.join(','),
+        ],
+        runner,
+      )
+      const resolved = new Map<string, string>()
+      collectMeegleUserNames(payload, resolved)
+      for (const key of chunk) {
+        const name = resolved.get(key)?.trim()
+        if (name) resolvedNames.set(key, name)
+      }
+    } catch (error) {
+      if (!warnings) throw error
+      warnings.push(
+        `人员姓名解析失败，将保留用户编号：${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
+  return resolvedNames
+}
+
+async function populateMeegleUserNames(
+  config: MeegleSyncConfig,
+  items: SyncedFeishuWorkItem[],
+  runner: MeegleCommandRunner,
+  warnings: string[],
+  cache: Map<string, string>,
+): Promise<void> {
+  const pending = numericPersonKeys(items).filter((key) => !cache.has(key))
+  if (pending.length > 0) {
+    const resolved = await resolveMeegleUserNames(config, pending, runner, warnings)
+    for (const key of pending) cache.set(key, resolved.get(key) ?? '')
+  }
+
+  for (const item of items) {
+    item.owner = boundedText(replaceNumericPersonKeys(item.owner, cache), 100)
+    if (item.participants) {
+      item.participants = boundedText(replaceNumericPersonKeys(item.participants, cache), 2_000)
+    }
+  }
+}
+
 export async function fetchMeegleWorkItems(
   config: MeegleSyncConfig,
   runner: MeegleCommandRunner = defaultMeegleCommandRunner,
@@ -827,6 +972,7 @@ export async function fetchMeegleWorkItems(
   validateConfig(config)
   const warnings: string[] = []
   const items: SyncedFeishuWorkItem[] = []
+  const userNames = new Map<string, string>()
   let fetched = 0
   let complete = true
 
@@ -861,6 +1007,7 @@ export async function fetchMeegleWorkItems(
     }
   }
 
+  await populateMeegleUserNames(config, items, runner, warnings, userNames)
   return { items, fetched, skipped: fetched - items.length, warnings, complete }
 }
 
@@ -939,6 +1086,7 @@ export async function queryMeegleWorkItems(
     ? (['requirement', 'defect'] as const)
     : ([requestedType] as const)
   const warnings: string[] = []
+  const userNames = new Map<string, string>()
   let fetched = 0
   let total = 0
   let complete = true
@@ -976,7 +1124,9 @@ export async function queryMeegleWorkItems(
   }
 
   items.sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))
-  return { items: items.slice(0, limit), fetched, total, complete, warnings }
+  const visibleItems = items.slice(0, limit)
+  await populateMeegleUserNames(config, visibleItems, runner, warnings, userNames)
+  return { items: visibleItems, fetched, total, complete, warnings }
 }
 
 export async function getMeegleWorkItem(

@@ -72,6 +72,16 @@ function git(cwd: string, args: string[]): string {
   }).trim()
 }
 
+function successfulDeliveryStageResults() {
+  return [
+    { index: 0, status: 'success' as const, log: '已完成需求分析' },
+    { index: 1, status: 'success' as const, log: '已生成设计报告' },
+    { index: 2, status: 'success' as const, log: '已修改代码文件' },
+    { index: 3, status: 'success' as const, log: '已完成集成验证' },
+    { index: 4, status: 'success' as const, log: '已创建本地提交' },
+  ]
+}
+
 test('新数据库只建表，不包含预置业务数据', () => {
   const emptyDb = createDatabase({ filename: ':memory:' })
   const tables = [
@@ -80,6 +90,7 @@ test('新数据库只建表，不包含预置业务数据', () => {
     'project_builds',
     'work_items',
     'pipelines',
+    'pipeline_skill_logs',
     'test_reports',
     'feishu_inbox',
     'feishu_integrations',
@@ -152,6 +163,37 @@ test('版本 6 数据库升级后会创建飞书同步密钥表', () => {
     .prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = ?")
     .get('feishu_sync_credentials') as { count: number }
   assert.equal(table.count, 1)
+  upgraded.close()
+})
+
+test('版本 33 数据库升级后会创建 Skill 执行日志表', () => {
+  const filename = join(tempDir, 'upgrade-v33-pipeline-skill-logs.db')
+  const oldDb = createDatabase({ filename })
+  oldDb.exec('DROP TABLE pipeline_skill_logs; PRAGMA user_version = 33;')
+  oldDb.close()
+
+  const upgraded = createDatabase({ filename })
+  assert.equal(upgraded.pragma('user_version', { simple: true }), SCHEMA_VERSION)
+  const table = upgraded
+    .prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = ?")
+    .get('pipeline_skill_logs') as { count: number }
+  assert.equal(table.count, 1)
+  const columns = upgraded.pragma('table_info(pipeline_skill_logs)') as { name: string }[]
+  assert.deepEqual(
+    columns.map((column) => column.name),
+    [
+      'pipeline_id',
+      'log_index',
+      'skill_key',
+      'skill_name',
+      'stage',
+      'status',
+      'detail',
+      'evidence',
+      'started_at',
+      'finished_at',
+    ],
+  )
   upgraded.close()
 })
 
@@ -588,6 +630,107 @@ test('客户端本地交付结果可回写平台并更新工作项', () => {
   assert.equal(run.stages.slice(5).every((stage) => stage.status === 'pending'), true)
   assert.match(run.stages[4].log ?? '', /已推送至 origin\/develop/)
   assert.equal(getWorkItem(db, item.id).status, '已交付')
+})
+
+test('客户端本地交付会持久化 Skill 执行日志并在重复回写时保留原记录', () => {
+  const item = createWorkItem(db, {
+    type: 'requirement',
+    title: 'Skill 执行日志回写',
+    description: '验证实际执行的 Skill、结果和证据会随交付流水线保存',
+    priority: '中',
+    repoId: repositoryId,
+    owner: '测试员',
+  })
+  const commit = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678'
+  const deliveryJobId = 'job-skill-log-persist'
+  const expectedSkillLogs = [
+    {
+      skillKey: 'clarify-requirements',
+      skillName: '需求澄清',
+      stage: '需求分析',
+      status: 'success',
+      detail: '已完成需求边界与验收条件确认',
+      evidence: 'delivery-artifacts/REQ-SKILL/requirements-clarified.md',
+      startedAt: '2026-12-23T10:00:00.000Z',
+      finishedAt: '2026-12-23T10:01:15.000Z',
+    },
+    {
+      skillKey: 'aicr-commit',
+      skillName: 'AICR 提交审查',
+      stage: '提交推送',
+      status: 'success',
+      detail: '已通过提交前审查',
+      evidence: `commit ${commit}`,
+      startedAt: undefined,
+      finishedAt: undefined,
+    },
+  ]
+  const run = recordLocalDelivery(db, {
+    workItemId: item.id,
+    repoId: repositoryId,
+    deliveryJobId,
+    branch: 'develop',
+    localPath: '/Users/chenhuaqu/sme/sme-main',
+    commit,
+    pushed: false,
+    stageResults: successfulDeliveryStageResults(),
+    skillLogs: expectedSkillLogs,
+  })
+
+  assert.deepEqual(run.skillLogs, expectedSkillLogs)
+  const stored = db
+    .prepare('SELECT COUNT(*) AS count FROM pipeline_skill_logs WHERE pipeline_id = ?')
+    .get(run.id) as { count: number }
+  assert.equal(stored.count, 2)
+
+  const replayed = recordLocalDelivery(db, {
+    workItemId: item.id,
+    repoId: repositoryId,
+    deliveryJobId,
+    branch: 'develop',
+    localPath: '/Users/chenhuaqu/sme/sme-main',
+    commit,
+    pushed: false,
+    stageResults: successfulDeliveryStageResults(),
+  })
+  assert.equal(replayed.id, run.id)
+  assert.deepEqual(replayed.skillLogs, expectedSkillLogs)
+})
+
+test('客户端本地交付收到非法 Skill 日志时返回 422', () => {
+  const item = createWorkItem(db, {
+    type: 'requirement',
+    title: '非法 Skill 日志校验',
+    description: '验证非法 Skill 日志不会写入交付流水线',
+    priority: '中',
+    repoId: repositoryId,
+    owner: '测试员',
+  })
+
+  assert.throws(
+    () =>
+      recordLocalDelivery(db, {
+        workItemId: item.id,
+        repoId: repositoryId,
+        branch: 'develop',
+        localPath: '/Users/chenhuaqu/sme/sme-main',
+        commit: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        stageResults: successfulDeliveryStageResults(),
+        skillLogs: [
+          {
+            skillKey: 'invalid skill key',
+            skillName: '非法 Skill',
+            stage: '需求分析',
+            status: 'success',
+            evidence: 'should-not-save',
+          },
+        ],
+      }),
+    (error: unknown) =>
+      error instanceof AppError &&
+      error.statusCode === 422 &&
+      /skillKey/.test(error.message),
+  )
 })
 
 test('推送成功但触发编译失败时仍记录交付成功与推送证据', () => {

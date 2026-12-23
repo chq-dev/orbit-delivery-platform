@@ -13,7 +13,12 @@ import {
   buildFeishuResolutionFields,
   FeishuProjectClient,
   FeishuProjectError,
+  type FeishuPersonNameResolver,
 } from './feishuClient.js'
+import {
+  resolveMeegleUserNames,
+  type MeegleCommandConfig,
+} from './meegleCliClient.js'
 import {
   reconcileFeishuWorkItems,
   upsertFeishuWorkItems,
@@ -23,6 +28,7 @@ const DEFAULT_INTEGRATION_ID = 'feishu-main'
 const EVENT_PATH = '/api/integrations/feishu/events'
 const EVENT_TOLERANCE_MS = 5 * 60 * 1000
 const MAX_OUTBOX_ATTEMPTS = 5
+const DEFAULT_FEISHU_PROJECT_HOST = 'project.feishu.cn'
 
 const syncInFlight = new Map<string, Promise<FeishuSyncResult>>()
 let outboxInFlight = false
@@ -170,6 +176,25 @@ function eventPathForIntegration(integrationId: string): string {
     : `${EVENT_PATH}?integration=${encodeURIComponent(integrationId)}`
 }
 
+function feishuProjectHost(baseUrl: string): string {
+  try {
+    const host = new URL(baseUrl).host
+    if (host) return host
+  } catch {
+    // Fall back to the explicit Meegle host or the public Feishu project host.
+  }
+  return process.env.MEEGLE_HOST?.trim() || DEFAULT_FEISHU_PROJECT_HOST
+}
+
+function personNameResolver(projectKey: string): FeishuPersonNameResolver {
+  const commandConfig: MeegleCommandConfig = {
+    command: process.env.MEEGLE_BIN?.trim() || 'meegle',
+    host: feishuProjectHost(config.feishuBaseUrl),
+    projectKey,
+  }
+  return (userKeys) => resolveMeegleUserNames(commandConfig, userKeys)
+}
+
 function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error
   if (error instanceof FeishuProjectError) {
@@ -204,6 +229,7 @@ function buildClient(
         }),
     accessToken,
     userKey: row.user_key,
+    resolvePersonNames: personNameResolver(row.project_key),
   })
 }
 
@@ -315,6 +341,7 @@ export async function connectFeishu(
     pluginSecret: input.pluginSecret,
     accessToken: input.accessToken,
     userKey: input.userKey,
+    resolvePersonNames: personNameResolver(input.projectKey),
   })
   try {
     await client.testConnection(input.requirementTypeKey, input.defectTypeKey)
@@ -531,11 +558,14 @@ async function performSync(
             )
           : { archived: 0, inboxRemoved: 0 }
       archived = reconciled.archived
+      const warningSuffix = result.warnings.length > 0
+        ? `；警告：${[...new Set(result.warnings)].join('；')}`
+        : ''
       message = `已同步 ${result.items.length} 条飞书工作项，列表新增 ${workItems.created} 条、更新 ${workItems.updated} 条${
         reconciled.archived > 0 ? `、归档 ${reconciled.archived} 条飞书已删除项` : ''
       }${
         result.skipped > 0 ? `，跳过 ${result.skipped} 条无效数据` : ''
-      }`
+      }${warningSuffix}`
       db.prepare(
         `UPDATE feishu_integrations
          SET status = 'active', last_sync_at = ?, last_sync_status = 'success',

@@ -89,6 +89,19 @@ export interface PipelineStage {
   log?: string
 }
 
+export type PipelineSkillLogStatus = 'success' | 'failed' | 'skipped' | 'unknown'
+
+export interface PipelineSkillLog {
+  skillKey: string
+  skillName: string
+  stage: string
+  status: PipelineSkillLogStatus
+  detail?: string
+  evidence?: string
+  startedAt?: string
+  finishedAt?: string
+}
+
 export interface PipelineReportSection {
   title: string
   content: string
@@ -117,6 +130,7 @@ export interface PipelineRun {
   progress: number
   currentStage: number
   stages: PipelineStage[]
+  skillLogs: PipelineSkillLog[]
   designReport?: PipelineReport
   integrationReport?: PipelineReport
   artifacts?: PipelineReport[]

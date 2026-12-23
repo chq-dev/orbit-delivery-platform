@@ -322,6 +322,122 @@ test('飞书项目直连按分页元数据拉取全部工作项，不因服务�
   }
 })
 
+const numericOwnerKey = '7160509105839292444'
+const numericParticipantKey = '7160509105839292445'
+
+function numericUserServer() {
+  return createServer(async (request, response) => {
+    const body = await readBody(request)
+    if (request.url === '/open_api/rjcloud/work_item/filter') {
+      const typeKey = Array.isArray(body.work_item_type_keys)
+        ? String(body.work_item_type_keys[0])
+        : ''
+      json(response, {
+        data: {
+          work_items: typeKey === 'story' ? [{ id: 701, name: '数字编号负责人' }] : [],
+          pagination: { total: typeKey === 'story' ? 1 : 0, has_more: false },
+        },
+      })
+      return
+    }
+    if (request.url === '/open_api/rjcloud/work_item/story/query') {
+      json(response, {
+        data: {
+          work_items: [
+            {
+              id: 701,
+              name: '数字编号负责人',
+              owner: { user_key: numericOwnerKey },
+              fields: [
+                {
+                  field_key: 'all_participate_persons',
+                  field_value: [
+                    { user_key: numericOwnerKey },
+                    { user_key: numericParticipantKey },
+                  ],
+                },
+              ],
+              updated_at: '2026-12-23T02:00:00.000Z',
+            },
+          ],
+        },
+      })
+      return
+    }
+    response.writeHead(404, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ err_msg: `unexpected path ${request.url}` }))
+  })
+}
+
+test('飞书项目直连将数字负责人和参与人编号解析为姓名', async () => {
+  const server = numericUserServer()
+  const resolverCalls: string[][] = []
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address() as AddressInfo
+  const client = new FeishuProjectClient({
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    projectKey: 'rjcloud',
+    accessToken: 'open-api-token',
+    userKey: 'user-test',
+    resolvePersonNames: async (userKeys) => {
+      resolverCalls.push([...userKeys])
+      return new Map([
+        [numericOwnerKey, '陈华娶'],
+        [numericParticipantKey, '范起柳'],
+      ])
+    },
+  })
+
+  try {
+    const inbox = await client.fetchInboxItems('story', 'issue', '飞书同步')
+    assert.deepEqual(resolverCalls, [[numericOwnerKey, numericParticipantKey]])
+    assert.equal(inbox.items[0]?.owner, '陈华娶')
+    assert.equal(inbox.items[0]?.participants, '陈华娶,范起柳')
+    assert.deepEqual(inbox.warnings, [])
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()))
+    })
+  }
+})
+
+test('人员姓名解析失败或未配置时保留数字编号并返回警告', async () => {
+  const server = numericUserServer()
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address() as AddressInfo
+  const baseConfig = {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    projectKey: 'rjcloud',
+    accessToken: 'open-api-token',
+    userKey: 'user-test',
+  }
+
+  try {
+    const failed = new FeishuProjectClient({
+      ...baseConfig,
+      resolvePersonNames: async () => {
+        throw new Error('meegle user search 不可用')
+      },
+    })
+    const failedInbox = await failed.fetchInboxItems('story', 'issue', '飞书同步')
+    assert.equal(failedInbox.items[0]?.owner, numericOwnerKey)
+    assert.equal(
+      failedInbox.items[0]?.participants,
+      `${numericOwnerKey},${numericParticipantKey}`,
+    )
+    assert.match(failedInbox.warnings.join('；'), /人员姓名解析失败.*meegle user search 不可用/)
+
+    const unconfigured = new FeishuProjectClient(baseConfig)
+    const unconfiguredInbox = await unconfigured.fetchInboxItems('story', 'issue', '飞书同步')
+    assert.equal(unconfiguredInbox.items[0]?.owner, numericOwnerKey)
+    assert.match(unconfiguredInbox.warnings.join('；'), /未配置人员姓名解析器/)
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()))
+    })
+  }
+})
+
 test('飞书项目直连解析当前节点、角色负责人和全部人员，避免关联人被漏掉', async () => {
   const queryBodies: Array<Record<string, unknown>> = []
   const server = createServer(async (request, response) => {

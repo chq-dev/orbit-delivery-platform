@@ -116,6 +116,20 @@ specialties → integration-test → e2e-test → aicr-workflow → aicr-commit/
 - If a named organization skill is unavailable in this Codex session, follow its
   stage contract manually and do not claim the skill ran. Design references and
   screenshots are inputs, never acceptance evidence.
+- Skill execution logging: every time a Skill is actually executed in this run,
+  emit `ORBIT_SKILL_EVENT` lines to stdout at start and finish. Do not invent
+  events for Skills that did not run.
+  ```text
+  ORBIT_SKILL_EVENT:{"phase":"start","skillKey":"...","skillName":"...","stage":"..."}
+  ORBIT_SKILL_EVENT:{"phase":"finish","skillKey":"...","skillName":"...","stage":"...","status":"success|failed|skipped","detail":"...","evidence":"..."}
+  ```
+  A `finish` event must include a stable `skillKey` (for example `aicr-commit`)
+  and `status` (`success`, `failed`, or `skipped`). `evidence` must identify a
+  reviewable file, command, tool result, report path, or commit hash; a model
+  statement alone is not evidence. A `success` event without evidence is recorded
+  as `unknown`. If a Skill is unavailable in this Codex session, record `skipped`
+  or do not report it, and never mark it `success`. Each actual Skill execution
+  must emit its own start and finish events.
 - When the Codex session exposes the `feishu` MCP server, use it to read linked
   Feishu documents, Wiki pages, screenshots or messages needed by the work item.
   Meegle work items remain platform-provided and authoritative. MCP output is

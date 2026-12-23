@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto'
 import type { DefectResolution, Priority, WorkItemType } from '../domain/types.js'
 import { nowIso } from '../domain/time.js'
+import { mergePersonDisplayText, personDisplayText } from './personDisplay.js'
 
 const DEFAULT_PAGE_SIZE = 50
 const MAX_PAGES = 200
 const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000
+const NUMERIC_USER_KEY_PATTERN = /^\d{8,}$/
 
 interface TokenCacheEntry {
   token: string
@@ -13,6 +15,10 @@ interface TokenCacheEntry {
 
 const tokenCache = new Map<string, TokenCacheEntry>()
 
+export type FeishuPersonNameResolver = (
+  userKeys: readonly string[],
+) => Promise<ReadonlyMap<string, string>>
+
 export interface FeishuProjectClientConfig {
   baseUrl: string
   projectKey: string
@@ -20,6 +26,7 @@ export interface FeishuProjectClientConfig {
   pluginSecret?: string
   accessToken?: string
   userKey: string
+  resolvePersonNames?: FeishuPersonNameResolver
 }
 
 export interface FeishuInboxRecord {
@@ -221,24 +228,48 @@ function scalarText(value: unknown): string {
 }
 
 function joinedText(value: unknown): string {
-  if (Array.isArray(value)) {
-    return [...new Set(value.map((entry) => scalarText(entry)).filter(Boolean))].join(',')
-  }
-  if (isRecord(value)) {
-    for (const key of ['user_value_list', 'owners', 'users', 'user_keys', 'user_key_list']) {
-      if (Array.isArray(value[key])) return joinedText(value[key])
-    }
-  }
-  return scalarText(value)
+  return personDisplayText(value)
 }
 
 function mergeJoinedText(...values: string[]): string {
-  return [...new Set(
-    values
-      .flatMap((value) => value.split(/[,，]/))
-      .map((value) => value.trim())
-      .filter(Boolean),
-  )].join(',')
+  return mergePersonDisplayText(...values)
+}
+
+function numericUserKeys(items: readonly FeishuInboxRecord[]): string[] {
+  const keys = new Set<string>()
+  for (const item of items) {
+    for (const value of [item.owner, item.participants ?? '']) {
+      for (const token of value.split(/[,，]/)) {
+        const key = token.trim()
+        if (NUMERIC_USER_KEY_PATTERN.test(key)) keys.add(key)
+      }
+    }
+  }
+  return [...keys]
+}
+
+function normalizedResolvedNames(
+  names: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const resolved = new Map<string, string>()
+  for (const [key, value] of names.entries()) {
+    if (!NUMERIC_USER_KEY_PATTERN.test(key)) continue
+    const name = mergePersonDisplayText(value)
+    if (name && name !== key) resolved.set(key, name)
+  }
+  return resolved
+}
+
+function replaceResolvedUserKeys(
+  value: string,
+  names: ReadonlyMap<string, string>,
+): string {
+  const tokens = value
+    .split(/[,，]/)
+    .map((token) => token.trim())
+    .filter(Boolean)
+    .map((token) => names.get(token) ?? token)
+  return mergePersonDisplayText(...tokens)
 }
 
 function roleOwnersText(value: unknown): string {
@@ -411,7 +442,7 @@ function mapWorkItem(
     'priority_level',
     'severity',
   ])
-  const owner = findValue(raw, fields, [
+  const owner = findJoinedValue(raw, fields, [
     'current_status_operator',
     'owner',
     'assignee',
@@ -750,8 +781,14 @@ export class FeishuProjectClient {
     requirementTypeKey: string,
     defectTypeKey: string,
     defaultOwner: string,
-  ): Promise<{ items: FeishuInboxRecord[]; fetched: number; skipped: number }> {
+  ): Promise<{
+    items: FeishuInboxRecord[]
+    fetched: number
+    skipped: number
+    warnings: string[]
+  }> {
     const result: FeishuInboxRecord[] = []
+    const warnings: string[] = []
     let fetched = 0
 
     for (const [type, typeKey] of [
@@ -766,7 +803,40 @@ export class FeishuProjectClient {
       }
     }
 
-    return { items: result, fetched, skipped: fetched - result.length }
+    const pendingKeys = numericUserKeys(result)
+    if (pendingKeys.length > 0) {
+      const resolver = this.config.resolvePersonNames
+      if (!resolver) {
+        warnings.push('未配置人员姓名解析器，将保留用户编号')
+      } else {
+        try {
+          const resolved = normalizedResolvedNames(await resolver(pendingKeys))
+          for (const item of result) {
+            item.owner = replaceResolvedUserKeys(item.owner, resolved)
+            if (item.participants) {
+              item.participants = replaceResolvedUserKeys(item.participants, resolved)
+            }
+          }
+          const unresolvedCount = pendingKeys.filter((key) => !resolved.has(key)).length
+          if (unresolvedCount > 0) {
+            warnings.push(`有 ${unresolvedCount} 个用户编号未解析到姓名，将保留用户编号`)
+          }
+        } catch (error) {
+          warnings.push(
+            `人员姓名解析失败，将保留用户编号：${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          )
+        }
+      }
+    }
+
+    return {
+      items: result,
+      fetched,
+      skipped: fetched - result.length,
+      warnings: [...new Set(warnings)],
+    }
   }
 
   async closeWorkItem(

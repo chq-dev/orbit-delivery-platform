@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 33
+export const SCHEMA_VERSION = 34
 
 export const schemaSql = `
 CREATE TABLE IF NOT EXISTS sequences (
@@ -177,6 +177,20 @@ CREATE TABLE IF NOT EXISTS pipeline_stages (
   started_at TEXT,
   finished_at TEXT,
   PRIMARY KEY (pipeline_id, stage_index)
+);
+
+CREATE TABLE IF NOT EXISTS pipeline_skill_logs (
+  pipeline_id TEXT NOT NULL REFERENCES pipelines(id) ON DELETE CASCADE,
+  log_index INTEGER NOT NULL,
+  skill_key TEXT NOT NULL,
+  skill_name TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('success', 'failed', 'skipped', 'unknown')),
+  detail TEXT,
+  evidence TEXT,
+  started_at TEXT,
+  finished_at TEXT,
+  PRIMARY KEY (pipeline_id, log_index)
 );
 
 CREATE TABLE IF NOT EXISTS pipeline_reports (

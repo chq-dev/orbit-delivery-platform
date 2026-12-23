@@ -8,6 +8,7 @@ import {
   getMeegleWorkItem,
   MeegleCliError,
   queryMeegleWorkItems,
+  resolveMeegleUserNames,
   type MeegleCommandResult,
   type MeegleCommandRunner,
   type MeegleSyncConfig,
@@ -675,4 +676,144 @@ test('Meegle MCP 登录状态只返回脱敏结果', async () => {
     result({ authenticated: true, access_token: 'must-not-leak' }),
   )
   assert.deepEqual(status, { authenticated: true, host: 'project.feishu.cn' })
+})
+
+test('Meegle 用户姓名解析按 20 个编号分批查询并去重', async () => {
+  const keys = Array.from(
+    { length: 25 },
+    (_, index) => `716050910583929${String(2440 + index).padStart(4, '0')}`,
+  )
+  const calls: string[][] = []
+  const runner: MeegleCommandRunner = async (_command, args) => {
+    calls.push(args)
+    assert.deepEqual(args.slice(0, 2), ['user', 'search'])
+    assert.equal(args[args.indexOf('--project-key') + 1], 'rjcloud')
+    assert.deepEqual(args.slice(-2), ['--format', 'json'])
+    const userKeys = args[args.indexOf('--user-keys') + 1].split(',')
+    return result(
+      userKeys.map((userKey, index) => ({
+        user_key: userKey,
+        name_cn: userKey === keys[0] ? '陈华娶' : userKey === keys[20] ? '范起柳' : `成员${index + 1}`,
+        email: `member-${index + 1}@example.com`,
+      })),
+    )
+  }
+
+  const resolved = await resolveMeegleUserNames(
+    config,
+    [...keys, keys[0], 'Alice'],
+    runner,
+  )
+
+  const requestedChunks = calls.map((args) =>
+    args[args.indexOf('--user-keys') + 1].split(','),
+  )
+  assert.deepEqual(requestedChunks.map((chunk) => chunk.length), [20, 5])
+  assert.deepEqual(requestedChunks.flat(), keys)
+  assert.equal(resolved.size, keys.length)
+  assert.equal(resolved.get(keys[0]), '陈华娶')
+  assert.equal(resolved.get(keys[20]), '范起柳')
+})
+
+test('Meegle 用户姓名解析读取真实数组响应并忽略未返回的编号', async () => {
+  const resolvedKey = '7160509105839292444'
+  const missingKey = '7160509105839292445'
+  const resolved = await resolveMeegleUserNames(
+    config,
+    [resolvedKey, missingKey],
+    async (_command, args) => {
+      assert.deepEqual(args, [
+        'user',
+        'search',
+        '--project-key',
+        'rjcloud',
+        '--user-keys',
+        `${resolvedKey},${missingKey}`,
+        '--format',
+        'json',
+      ])
+      return result([
+        {
+          name_cn: '陈华娶',
+          user_key: resolvedKey,
+          email: 'chenhuaqu@example.com',
+        },
+      ])
+    },
+  )
+
+  assert.deepEqual([...resolved.entries()], [[resolvedKey, '陈华娶']])
+  assert.equal(resolved.has(missingKey), false)
+})
+
+test('Meegle 用户姓名解析失败时按调用方策略告警或抛错', async () => {
+  const userKey = '7160509105839292444'
+  const failingRunner: MeegleCommandRunner = async () => ({
+    stdout: '',
+    stderr: 'user search denied',
+    exitCode: 1,
+  })
+  const warnings: string[] = []
+
+  const resolved = await resolveMeegleUserNames(
+    config,
+    [userKey],
+    failingRunner,
+    warnings,
+  )
+  assert.equal(resolved.size, 0)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /人员姓名解析失败/)
+  assert.match(warnings[0], /user search denied/)
+
+  await assert.rejects(
+    () => resolveMeegleUserNames(config, [userKey], failingRunner),
+    (error: unknown) =>
+      error instanceof MeegleCliError &&
+      error.code === 'MEEGLE_COMMAND_FAILED' &&
+      /user search denied/.test(error.message),
+  )
+})
+
+test('Meegle CLI 同步会把数字负责人和参与人编号解析为姓名', async () => {
+  const ownerKey = '7160509105839292444'
+  const participantKey = '7160509105839292445'
+  const runner: MeegleCommandRunner = async (_command, args) => {
+    if (args[0] === 'workitem' && args[1] === 'query') {
+      if (args[args.indexOf('--mql') + 1].includes('`story`')) {
+        return result({
+          list: [
+            {
+              count: 1,
+              data: [
+                {
+                  work_item_id: '901',
+                  name: '需要解析人员姓名的需求',
+                  current_status_operator: ownerKey,
+                  all_participate_persons: `${ownerKey},${participantKey}`,
+                },
+              ],
+            },
+          ],
+        })
+      }
+      return result({ list: [{ count: 0, data: [] }] })
+    }
+    if (args[0] === 'user' && args[1] === 'search') {
+      return result([
+        { user_key: ownerKey, name_cn: '陈华娶' },
+        { user_key: participantKey, name_cn: '范起柳' },
+      ])
+    }
+    throw new Error(`unexpected args: ${args.join(' ')}`)
+  }
+
+  const output = await fetchMeegleWorkItems(
+    { ...config, fetchDescriptions: false },
+    runner,
+  )
+
+  assert.equal(output.items[0]?.owner, '陈华娶')
+  assert.equal(output.items[0]?.participants, '陈华娶,范起柳')
+  assert.equal(output.warnings.length, 0)
 })

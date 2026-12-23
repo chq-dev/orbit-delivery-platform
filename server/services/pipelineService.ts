@@ -7,6 +7,8 @@ import type {
   PipelineReport,
   PipelineReportSection,
   PipelineRun,
+  PipelineSkillLog,
+  PipelineSkillLogStatus,
   PipelineStage,
   PipelineStatus,
   StageDefinition,
@@ -67,6 +69,17 @@ interface StageRow {
   duration: string | null
   log: string | null
   started_at: string | null
+}
+
+interface SkillLogRow {
+  skill_key: string
+  skill_name: string
+  stage: string
+  status: PipelineSkillLogStatus
+  detail: string | null
+  evidence: string | null
+  started_at: string | null
+  finished_at: string | null
 }
 
 interface ArtifactRow {
@@ -148,6 +161,12 @@ function hydratePipeline(db: AppDatabase, row: PipelineRow): PipelineRun {
        FROM pipeline_stages WHERE pipeline_id = ? ORDER BY stage_index ASC`,
     )
     .all(row.id) as StageRow[]
+  const skillLogs = db
+    .prepare(
+      `SELECT skill_key, skill_name, stage, status, detail, evidence, started_at, finished_at
+       FROM pipeline_skill_logs WHERE pipeline_id = ? ORDER BY log_index ASC`,
+    )
+    .all(row.id) as SkillLogRow[]
   const artifacts = db
     .prepare(
       `SELECT id, kind, title, summary, created_at FROM pipeline_reports
@@ -178,6 +197,16 @@ function hydratePipeline(db: AppDatabase, row: PipelineRow): PipelineRun {
       status: stage.status,
       duration: stage.duration ?? undefined,
       log: stage.log ?? undefined,
+    })),
+    skillLogs: skillLogs.map<PipelineSkillLog>((log) => ({
+      skillKey: log.skill_key,
+      skillName: log.skill_name,
+      stage: log.stage,
+      status: log.status,
+      detail: log.detail ?? undefined,
+      evidence: log.evidence ?? undefined,
+      startedAt: log.started_at ?? undefined,
+      finishedAt: log.finished_at ?? undefined,
     })),
     designReport: designRow ? loadArtifact(db, designRow) : undefined,
     integrationReport: integrationRow ? loadArtifact(db, integrationRow) : undefined,

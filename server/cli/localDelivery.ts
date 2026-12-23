@@ -68,10 +68,15 @@ import {
 } from '../services/deliveryBuildService.js'
 import { resolveMeegleDefect } from '../services/meegleResolutionService.js'
 import {
+  appendSkillLogs,
+  applyCommitSkillOutcome,
+  parseOrbitSkillEvents,
+} from '../services/localDeliverySkillLogService.js'
+import {
   buildDefectResolutionPrompt,
   readDefectResolutionArtifact,
 } from '../services/defectResolutionArtifact.js'
-import type { DefectResolution, Repository, WorkItem } from '../../src/types'
+import type { DefectResolution, PipelineSkillLog, Repository, WorkItem } from '../../src/types'
 
 function positiveInteger(value: string | undefined, fallback: number): number {
   const parsed = Number(value)
@@ -102,6 +107,29 @@ function writeDeliveryLog(
   } catch {
     // Logging must not change the delivery outcome.
   }
+}
+
+function appendParsedSkillLogs(
+  logs: PipelineSkillLog[],
+  stdout: string | null | undefined,
+  stderr: string | null | undefined,
+): void {
+  const merged = appendSkillLogs(logs, parseOrbitSkillEvents(stdout, stderr))
+  logs.splice(0, logs.length, ...merged)
+}
+
+function setCommitSkillOutcome(
+  logs: PipelineSkillLog[],
+  outcome: 'success' | 'failed' | 'skipped',
+  options: {
+    evidence?: string
+    detail?: string
+    startedAt?: string
+    finishedAt?: string
+  } = {},
+): void {
+  const merged = applyCommitSkillOutcome(logs, outcome, options)
+  logs.splice(0, logs.length, ...merged)
 }
 
 function lastCodexPhase(output: string): 'analysis' | 'ldd' | 'coding' | undefined {
@@ -202,6 +230,7 @@ interface DeliveryAttemptContext {
   defectResolution?: DefectResolution
   failureRecorded?: boolean
   workspaceIsolation?: DeliveryWorktreeIsolation
+  skillLogs: PipelineSkillLog[]
 }
 
 function usage(): string {
@@ -568,6 +597,7 @@ function commitDeliveredChanges(input: {
   codexCommand: string
   mcpArgs: string[]
   artifactDir: string
+  skillLogs: PipelineSkillLog[]
 }): { head: string; excludedFiles: ReturnType<typeof planDeliveryCommitFiles>['excludedFiles'] } {
   const expectedMessage = deliveryCommitMessageFor(input.item)
   const previousHead = requireGit(input.checkout, ['rev-parse', 'HEAD'], '读取提交前 HEAD')
@@ -584,6 +614,7 @@ function commitDeliveredChanges(input: {
     commitMessage: expectedMessage,
     stagedFiles: staged.stagedFiles,
   })
+  const commitStartedAt = new Date().toISOString()
   const result = spawnSync(
     input.codexCommand,
     buildCodexExecArgs({
@@ -603,28 +634,47 @@ function commitDeliveredChanges(input: {
     },
   )
   writeDeliveryLog(join(input.artifactDir, 'codex-commit.log'), result.stdout, result.stderr)
+  appendParsedSkillLogs(input.skillLogs, result.stdout, result.stderr)
   if (result.error) {
+    const failedAt = new Date().toISOString()
     if ((result.error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
-      throw new Error(
-        `创建本地交付提交失败：/aicr-commit 超过 ${Math.round(commitTimeoutMs / 60_000)} 分钟未完成`,
-      )
+      const message = `创建本地交付提交失败：/aicr-commit 超过 ${Math.round(commitTimeoutMs / 60_000)} 分钟未完成`
+      setCommitSkillOutcome(input.skillLogs, 'failed', {
+        detail: message,
+        startedAt: commitStartedAt,
+        finishedAt: failedAt,
+      })
+      throw new Error(message)
     }
+    setCommitSkillOutcome(input.skillLogs, 'failed', {
+      detail: `创建本地交付提交失败：${result.error.message}`,
+      startedAt: commitStartedAt,
+      finishedAt: failedAt,
+    })
     throw result.error
   }
   if (result.stdout) process.stdout.write(result.stdout)
   if (result.stderr) process.stderr.write(result.stderr)
   if (result.status !== 0) {
     const detail = `${result.stderr ?? ''}\n${result.stdout ?? ''}`.trim().slice(-4_000)
-    throw new Error(
+    const message =
       `创建本地交付提交失败：/aicr-commit 执行失败，退出码 ${result.status ?? 1}${
         detail ? `：${detail}` : ''
-      }`,
-    )
+      }`
+    setCommitSkillOutcome(input.skillLogs, 'failed', {
+      detail: message,
+      startedAt: commitStartedAt,
+      finishedAt: new Date().toISOString(),
+    })
+    throw new Error(message)
   }
-  const head = requireGit(input.checkout, ['rev-parse', 'HEAD'], '读取交付提交')
-  const files = committedDeliveryFiles(input.checkout)
-  const message = requireGit(input.checkout, ['log', '-1', '--format=%B'], '读取交付提交信息')
+  let head: string
+  let files: string[]
+  let message: string
   try {
+    head = requireGit(input.checkout, ['rev-parse', 'HEAD'], '读取交付提交')
+    files = committedDeliveryFiles(input.checkout)
+    message = requireGit(input.checkout, ['log', '-1', '--format=%B'], '读取交付提交信息')
     validateDeliveryCommit({
       previousHead,
       head,
@@ -634,10 +684,20 @@ function commitDeliveredChanges(input: {
       allowedFiles: staged.stagedFiles,
     })
   } catch (error) {
-    throw new Error(
-      `创建本地交付提交失败：${error instanceof Error ? error.message : String(error)}`,
-    )
+    const detail = `创建本地交付提交失败：${error instanceof Error ? error.message : String(error)}`
+    setCommitSkillOutcome(input.skillLogs, 'failed', {
+      detail,
+      startedAt: commitStartedAt,
+      finishedAt: new Date().toISOString(),
+    })
+    throw new Error(detail)
   }
+  setCommitSkillOutcome(input.skillLogs, 'success', {
+    evidence: `commit ${head}`,
+    detail: `已通过 AICR 审查并创建本地提交 ${head}`,
+    startedAt: commitStartedAt,
+    finishedAt: new Date().toISOString(),
+  })
   return { head, excludedFiles: staged.excludedFiles }
 }
 
@@ -646,6 +706,7 @@ function ensureDefectResolutionBeforeCommit(input: {
   artifactDir: string
   item: WorkItem
   codexCommand: string
+  skillLogs: PipelineSkillLog[]
 }): DefectResolution {
   const resolutionPath = join(input.artifactDir, 'feishu-resolution.md')
   let previousError: string | undefined
@@ -686,6 +747,7 @@ function ensureDefectResolutionBeforeCommit(input: {
     },
   )
   writeDeliveryLog(logPath, result.stdout, result.stderr)
+  appendParsedSkillLogs(input.skillLogs, result.stdout, result.stderr)
   if (result.error) {
     if ((result.error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
       throw new Error(
@@ -953,6 +1015,7 @@ async function recordPlatformDelivery(
   workspaceWarning?: string,
   feishuResolutionApplied = false,
   defectResolution?: DefectResolution,
+  skillLogs: PipelineSkillLog[] = [],
 ): Promise<unknown> {
   let payload: {
     id?: unknown
@@ -1001,6 +1064,7 @@ async function recordPlatformDelivery(
           ...(defectResolution ? { defectResolution } : {}),
           stageResults,
           reports,
+          skillLogs,
         }),
       },
     })
@@ -1142,6 +1206,7 @@ async function recordPlatformFailure(
     autoCommit: context.autoCommit,
     stageResults: context.stageResults,
     reports,
+    skillLogs: context.skillLogs,
   })
   let lastError: unknown
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -1320,6 +1385,7 @@ async function main(): Promise<void> {
     branch: configuredBranch || 'unknown',
     localPath,
     autoCommit: !args.noCommit,
+    skillLogs: [],
   }
   let removeInterruptHandlers = (): void => {}
 
@@ -1538,12 +1604,13 @@ async function main(): Promise<void> {
         },
       )
       writeDeliveryLog(join(artifactDir, 'codex.log'), result.stdout, result.stderr)
-    const codexPhase = lastCodexPhase(`${result.stdout ?? ''}\n${result.stderr ?? ''}`)
-    const phaseSuffix = codexPhase ? `（LOCAL_DELIVERY_PHASE:${codexPhase}）` : ''
+      appendParsedSkillLogs(attempt.skillLogs, result.stdout, result.stderr)
+      const codexPhase = lastCodexPhase(`${result.stdout ?? ''}\n${result.stderr ?? ''}`)
+      const phaseSuffix = codexPhase ? `（LOCAL_DELIVERY_PHASE:${codexPhase}）` : ''
       if (result.error) {
         if ((result.error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
           throw new Error(
-          `Codex 执行失败：Codex 阶段超过 ${Math.round(codexTimeoutMs / 60_000)} 分钟未完成${phaseSuffix}`,
+            `Codex 执行失败：Codex 阶段超过 ${Math.round(codexTimeoutMs / 60_000)} 分钟未完成${phaseSuffix}`,
           )
         }
         throw result.error
@@ -1611,6 +1678,7 @@ async function main(): Promise<void> {
         artifactDir,
         item: deliveryItem,
         codexCommand,
+        skillLogs: attempt.skillLogs,
       })
       attempt.defectResolution = defectResolution
     }
@@ -1622,6 +1690,9 @@ async function main(): Promise<void> {
       const staged = stageDeliveryCommitFiles(checkout.checkout, artifactDir, deliveryItem.id)
       attempt.stagedFileCount = staged.stagedFiles.length
       excludedFiles = staged.excludedFiles
+      setCommitSkillOutcome(attempt.skillLogs, 'skipped', {
+        detail: `按 --no-commit 跳过 /aicr-commit，已暂存 ${staged.stagedFiles.length} 个文件`,
+      })
     } else {
       const committed = commitDeliveredChanges({
         checkout: checkout.checkout,
@@ -1630,6 +1701,7 @@ async function main(): Promise<void> {
         codexCommand,
         mcpArgs: [],
         artifactDir,
+        skillLogs: attempt.skillLogs,
       })
       finalHead = committed.head
       excludedFiles = committed.excludedFiles
@@ -1764,6 +1836,7 @@ async function main(): Promise<void> {
         workspaceRestore.warning,
         Boolean(feishuResolution),
         defectResolution,
+        attempt.skillLogs,
       )
     } catch (error) {
       const completedWork = args.noCommit
@@ -1797,6 +1870,7 @@ async function main(): Promise<void> {
       feishuResolution,
       workspaceRestore,
       stageResults,
+      skillLogs: attempt.skillLogs,
       platformPipeline,
       promptFile: promptPath,
       screenshotFiles: screenshotPaths,

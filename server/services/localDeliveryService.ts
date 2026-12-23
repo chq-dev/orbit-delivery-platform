@@ -2,10 +2,16 @@ import type { AppDatabase } from '../db/database.js'
 import { nextSequence } from '../db/sequences.js'
 import { notFound, unprocessable } from '../domain/errors.js'
 import { nowIso } from '../domain/time.js'
-import type { DefectResolution, PipelineRun, WorkItemType } from '../domain/types.js'
+import type {
+  DefectResolution,
+  PipelineRun,
+  PipelineSkillLog,
+  WorkItemType,
+} from '../domain/types.js'
 import { defectResolutionIssue } from '../../src/deliveryContext.js'
 import { booleanValue, oneOf, optionalText, requiredText } from '../domain/validation.js'
 import { enqueueFeishuCloseOutbox } from './feishuIntegrationService.js'
+import { normalizeSkillLogs } from './localDeliverySkillLogService.js'
 import {
   CLIENT_DELIVERY_TRIGGER,
   getPipeline,
@@ -29,6 +35,7 @@ export interface LocalDeliveryInput {
   stageResults?: unknown
   reports?: unknown
   defectResolution?: unknown
+  skillLogs?: unknown
 }
 
 interface LocalDeliveryStageResult {
@@ -496,6 +503,34 @@ export function syncLocalDeliveryPipelineFromAgentJob(
   return getPipeline(db, existingId)
 }
 
+function replacePipelineSkillLogs(
+  db: AppDatabase,
+  pipelineId: string,
+  skillLogs: readonly PipelineSkillLog[],
+): void {
+  db.prepare('DELETE FROM pipeline_skill_logs WHERE pipeline_id = ?').run(pipelineId)
+  const insert = db.prepare(
+    `INSERT INTO pipeline_skill_logs
+      (pipeline_id, log_index, skill_key, skill_name, stage, status, detail, evidence,
+       started_at, finished_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+  skillLogs.forEach((log, index) => {
+    insert.run(
+      pipelineId,
+      index,
+      log.skillKey,
+      log.skillName,
+      log.stage,
+      log.status,
+      log.detail ?? null,
+      log.evidence ?? null,
+      log.startedAt ?? null,
+      log.finishedAt ?? null,
+    )
+  })
+}
+
 export function recordLocalDelivery(db: AppDatabase, rawInput: LocalDeliveryInput) {
   const workItemId = requiredText(rawInput.workItemId, '工作项', { max: 200 })
   const repoId = requiredText(rawInput.repoId, '代码仓库', { max: 200 })
@@ -545,6 +580,14 @@ export function recordLocalDelivery(db: AppDatabase, rawInput: LocalDeliveryInpu
   const summary = optionalText(rawInput.summary, '交付摘要', 2_000)
   const reports = reportsFrom(rawInput.reports)
   const defectResolution = normalizeDefectResolution(rawInput.defectResolution)
+  let skillLogs: PipelineSkillLog[] | undefined
+  if (rawInput.skillLogs !== undefined) {
+    try {
+      skillLogs = normalizeSkillLogs(rawInput.skillLogs)
+    } catch (error) {
+      throw unprocessable(error instanceof Error ? error.message : String(error))
+    }
+  }
 
   const workItem = db
     .prepare(
@@ -601,6 +644,11 @@ export function recordLocalDelivery(db: AppDatabase, rawInput: LocalDeliveryInpu
         | undefined)
     : runningLocalPipelineForWorkItem(db, workItemId, repoId, workItem.owner_user_id)
   if (existingPipeline && existingPipeline.status !== 'running') {
+    if (skillLogs !== undefined) {
+      db.transaction(() => {
+        replacePipelineSkillLogs(db, existingPipeline.id, skillLogs)
+      })()
+    }
     return getPipeline(db, existingPipeline.id)
   }
   const pipelineId = existingPipeline?.id ?? `RUN-${nextSequence(db, 'pipeline', 2408)}`
@@ -713,6 +761,9 @@ export function recordLocalDelivery(db: AppDatabase, rawInput: LocalDeliveryInpu
     if (reports.integration) insertLocalReport(db, pipelineId, 'integration', reports.integration, now)
     for (const artifact of reports.artifacts) {
       insertLocalReport(db, pipelineId, artifact.kind, artifact, now)
+    }
+    if (skillLogs !== undefined) {
+      replacePipelineSkillLogs(db, pipelineId, skillLogs)
     }
 
     if (finalStatus) {

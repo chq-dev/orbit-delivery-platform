@@ -36,7 +36,13 @@ import { displayDeliveryStages } from '../deliveryStages'
 import { averageDuration } from '../duration'
 import { useDeliveryUi } from '../deliveryUi'
 import { useData } from '../store'
-import type { PageKey, PipelineReport, PipelineRun, PipelineStage } from '../types'
+import type {
+  PageKey,
+  PipelineReport,
+  PipelineRun,
+  PipelineSkillLogStatus,
+  PipelineStage,
+} from '../types'
 
 type RunFilter = 'all' | 'running' | 'success' | 'failed'
 
@@ -88,6 +94,39 @@ function stageIcon(stage: PipelineStage) {
   if (stage.status === 'failed') return <X size={14} strokeWidth={3} />
   if (stage.status === 'running') return <LoaderCircle size={14} className="spin" />
   return stageIcons[stage.key]
+}
+
+const skillLogStatusLabels: Record<PipelineSkillLogStatus, string> = {
+  success: '成功',
+  failed: '失败',
+  skipped: '已跳过',
+  unknown: '待确认',
+}
+
+function skillLogStatusIcon(status: PipelineSkillLogStatus) {
+  if (status === 'success') return <CheckCircle2 size={15} />
+  if (status === 'failed') return <X size={15} strokeWidth={3} />
+  if (status === 'skipped') return <Clock3 size={15} />
+  return <AlertTriangle size={15} />
+}
+
+function skillLogTime(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString('zh-CN', { hour12: false })
+}
+
+function skillLogDuration(startedAt?: string, finishedAt?: string): string | undefined {
+  if (!startedAt || !finishedAt) return undefined
+  const elapsed = Date.parse(finishedAt) - Date.parse(startedAt)
+  if (!Number.isFinite(elapsed) || elapsed < 0) return undefined
+  if (elapsed < 1_000) return `${Math.round(elapsed)} ms`
+  if (elapsed < 60_000) {
+    return `${(elapsed / 1_000).toFixed(elapsed < 10_000 ? 1 : 0)} 秒`
+  }
+  const minutes = Math.floor(elapsed / 60_000)
+  const seconds = Math.round((elapsed % 60_000) / 1_000)
+  return seconds > 0 ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`
 }
 
 function RunListCard({
@@ -171,6 +210,7 @@ export function Pipelines({
   )
 
   const run = pipelines.find((entry) => entry.id === selectedId) ?? pipelines[0]
+  const skillLogs = run?.skillLogs ?? []
   const report = reports.find((entry) => entry.pipelineId === run?.id)
   const deliveryArtifacts = run?.artifacts?.length
     ? run.artifacts
@@ -554,6 +594,65 @@ export function Pipelines({
                 )}
               </div>
             </div>
+
+            <article className="card skill-log-card">
+              <div className="card-section-head">
+                <div>
+                  <h2>Skill 执行日志</h2>
+                  <p>本次交付实际调用或上报的 Skill、执行结果与可复核证据</p>
+                </div>
+                <span className="soft-tag">{skillLogs.length} 项</span>
+              </div>
+              {skillLogs.length === 0 ? (
+                <div className="skill-log-empty">
+                  <Clock3 size={16} />
+                  <span>本次未上报 Skill 执行记录</span>
+                </div>
+              ) : (
+                <div className="skill-log-list">
+                  {skillLogs.map((log, index) => {
+                    const duration = skillLogDuration(log.startedAt, log.finishedAt)
+                    return (
+                      <div
+                        className={`skill-log-item skill-log-${log.status}`}
+                        key={`${log.skillKey}-${index}`}
+                      >
+                        <span className="skill-log-status-icon" aria-hidden="true">
+                          {skillLogStatusIcon(log.status)}
+                        </span>
+                        <div className="skill-log-copy">
+                          <div className="skill-log-heading">
+                            <strong>{log.skillName}</strong>
+                            {log.skillKey !== log.skillName && <code>{log.skillKey}</code>}
+                            <span className="skill-log-stage">{log.stage}</span>
+                          </div>
+                          {log.detail && <p>{log.detail}</p>}
+                          {log.evidence && (
+                            <div className="skill-log-evidence">
+                              <span>证据</span>
+                              <code>{log.evidence}</code>
+                            </div>
+                          )}
+                          {(log.startedAt || log.finishedAt) && (
+                            <div className="skill-log-times">
+                              {log.startedAt && <span>开始 {skillLogTime(log.startedAt)}</span>}
+                              {log.finishedAt && <span>结束 {skillLogTime(log.finishedAt)}</span>}
+                              {duration && <span>耗时 {duration}</span>}
+                            </div>
+                          )}
+                        </div>
+                        <span
+                          className={`skill-log-badge skill-log-badge-${log.status}`}
+                          title={log.status}
+                        >
+                          {skillLogStatusLabels[log.status]}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </article>
 
             <article className="terminal-card">
               <div className="terminal-head">
