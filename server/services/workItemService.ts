@@ -12,6 +12,10 @@ import type {
 } from '../domain/types.js'
 import { optionalText, oneOf, requiredText } from '../domain/validation.js'
 import { requirementDeliveryContextIssue } from '../../src/deliveryContext.js'
+import {
+  mergeReadableParticipants,
+  preferReadableOwner,
+} from './personDisplay.js'
 
 const workItemTypes = ['requirement', 'defect'] as const
 const priorities = ['紧急', '高', '中', '低'] as const
@@ -499,12 +503,17 @@ function upsertExternalWorkItems(
 
   const existingRows = db
     .prepare(
-      `SELECT id, external_id FROM work_items
+      `SELECT id, external_id, owner, participants FROM work_items
        WHERE owner_user_id = ? AND source = ? AND external_id IS NOT NULL`,
     )
-    .all(ownerUserId, source) as Array<{ id: string; external_id: string }>
+    .all(ownerUserId, source) as Array<{
+      id: string
+      external_id: string
+      owner: string
+      participants: string | null
+    }>
   const existingByIdentity = new Map(
-    existingRows.map((row) => [externalIdentity(row.external_id), row.id]),
+    existingRows.map((row) => [externalIdentity(row.external_id), row]),
   )
   const updateExisting = db.prepare(
     `UPDATE work_items
@@ -532,23 +541,29 @@ function upsertExternalWorkItems(
     const feishuStatus = item.feishuStatus ?? null
     const projectLine = item.projectLine ?? null
     const identity = externalIdentity(item.externalId)
-    const existingId = existingByIdentity.get(identity)
-    if (existingId) {
+    const existing = existingByIdentity.get(identity)
+    if (existing) {
+      const owner = preferReadableOwner(existing.owner, item.owner)
+      const participants = item.participants === undefined
+        ? existing.participants
+        : mergeReadableParticipants(existing.participants, item.participants)
       updateExisting.run(
         item.title,
         item.description,
         item.priority,
         repoId,
         repository.branch,
-        item.owner,
-        item.participants ?? null,
+        owner,
+        participants,
         status,
         status,
         feishuStatus,
         projectLine,
         item.updatedAt,
-        existingId,
+        existing.id,
       )
+      existing.owner = owner
+      existing.participants = participants
       updated += 1
       continue
     }
@@ -577,7 +592,12 @@ function upsertExternalWorkItems(
       item.updatedAt,
       item.updatedAt,
     )
-    existingByIdentity.set(identity, id)
+    existingByIdentity.set(identity, {
+      id,
+      external_id: item.externalId,
+      owner: item.owner,
+      participants: item.participants ?? null,
+    })
     created += 1
   }
 

@@ -7,6 +7,7 @@ import {
   mapFeishuSnapshotItems,
   mergeFeishuSnapshot,
   parseFeishuSnapshot,
+  preserveFeishuSnapshotPeople,
 } from '../../src/feishuSnapshotCore'
 import {
   buildFeishuSnapshot,
@@ -147,6 +148,108 @@ test('后端已有飞书工作项时，前端缓存快照不能覆盖后端完�
   assert.equal(merged[0]?.owner, '旧负责人')
   assert.equal(merged[0]?.status, '已交付')
   assert.equal(merged[0]?.frontendOnly, false)
+})
+
+test('定时刷新快照时保留缓存姓名，避免随后退回数字编号', () => {
+  const cached = parseFeishuSnapshot({
+    version: 1,
+    source: 'feishu',
+    projectKey: 'rjcloud',
+    syncedAt: '2026-10-29T02:00:00.000Z',
+    items: [{
+      externalId: 'rjcloud:story:6955195522',
+      type: 'requirement',
+      title: '缓存标题',
+      description: '缓存描述',
+      priority: '高',
+      owner: '刘清',
+      participants: '刘清,王五',
+      updatedAt: '2026-10-29T01:50:00.000Z',
+    }],
+  }).snapshot
+  const incoming = parseFeishuSnapshot({
+    version: 1,
+    source: 'feishu',
+    projectKey: 'rjcloud',
+    syncedAt: '2026-10-29T03:00:00.000Z',
+    items: [{
+      externalId: 'rjcloud:story:6955195522',
+      type: 'requirement',
+      title: '后端新标题',
+      description: '后端新描述',
+      priority: '紧急',
+      owner: '7160509105839292444',
+      participants: '7160509105839292444,7160509105839292445',
+      updatedAt: '2026-10-29T02:50:00.000Z',
+    }],
+  }).snapshot
+
+  const preserved = preserveFeishuSnapshotPeople(incoming, cached)
+  assert.equal(preserved.items[0]?.title, '后端新标题')
+  assert.equal(preserved.items[0]?.owner, '刘清')
+  assert.equal(preserved.items[0]?.participants, '刘清,王五')
+
+  const readableUpdate = parseFeishuSnapshot({
+    ...incoming,
+    items: [{
+      ...incoming.items[0],
+      owner: '新负责人',
+      participants: '新负责人,王五',
+    }],
+  }).snapshot
+  const updated = preserveFeishuSnapshotPeople(readableUpdate, preserved)
+  assert.equal(updated.items[0]?.owner, '新负责人')
+  assert.equal(updated.items[0]?.participants, '新负责人,王五')
+})
+
+test('后端人员退化为数字编号时使用缓存快照中的姓名兜底', () => {
+  const parsed = parseFeishuSnapshot({
+    version: 1,
+    source: 'feishu',
+    projectKey: 'rjcloud',
+    syncedAt: '2026-10-29T03:00:00.000Z',
+    items: [
+      {
+        externalId: 'rjcloud:story:6955195522',
+        type: 'requirement',
+        title: '人员兜底',
+        description: '缓存中保留了姓名',
+        priority: '高',
+        owner: '刘清',
+        participants: '刘清,王五',
+        updatedAt: '2026-10-29T02:00:00.000Z',
+      },
+    ],
+  })
+  const snapshotItems = mapFeishuSnapshotItems(parsed.snapshot, [repository])
+  const serverItem: WorkItem = {
+    id: 'REQ-1082',
+    type: 'requirement',
+    title: '后端最新标题',
+    description: '后端最新描述',
+    priority: '紧急',
+    status: '进行中',
+    repoId: repository.id,
+    branch: repository.branch,
+    owner: '7160509105839292444',
+    participants: '7160509105839292444,7160509105839292445',
+    updatedAt: '刚刚',
+    createdAt: '2026-10-28T09:08:00.000Z',
+    source: 'feishu',
+    externalId: '66e039485659e0b44ce1d589:story:6955195522',
+  }
+
+  const fallback = mergeFeishuSnapshot([serverItem], snapshotItems)
+  assert.equal(fallback[0]?.title, '后端最新标题')
+  assert.equal(fallback[0]?.owner, '刘清')
+  assert.equal(fallback[0]?.participants, '刘清,王五')
+
+  const updated = mergeFeishuSnapshot(
+    [{ ...serverItem, owner: '新负责人', participants: '新负责人,王五' }],
+    snapshotItems,
+  )
+  assert.equal(updated[0]?.owner, '新负责人')
+  assert.equal(updated[0]?.participants, '新负责人,王五')
 })
 
 test('后端有完整飞书数据时忽略只有少量记录的旧缓存快照', () => {

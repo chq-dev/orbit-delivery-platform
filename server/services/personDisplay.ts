@@ -18,6 +18,8 @@ const PERSON_CONTAINER_KEYS = [
   'user_key_list',
 ] as const
 
+const NUMERIC_USER_KEY_PATTERN = /^\d{8,}$/
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -107,4 +109,76 @@ export function mergePersonDisplayText(...values: string[]): string {
   const output: string[] = []
   for (const value of values) pushPersonTokens(value, seen, output)
   return output.join(',')
+}
+
+export function isNumericPersonKey(value: string): boolean {
+  return NUMERIC_USER_KEY_PATTERN.test(value.trim())
+}
+
+function splitPersonTokens(value: string | null | undefined): string[] {
+  if (!value) return []
+  return value
+    .split(/[,，]/)
+    .map((token) => token.trim())
+    .filter(Boolean)
+}
+
+function readablePersonTokens(value: string | null | undefined): string[] {
+  const seen = new Set<string>()
+  const output: string[] = []
+  for (const token of splitPersonTokens(value)) {
+    if (isNumericPersonKey(token) || seen.has(token)) continue
+    seen.add(token)
+    output.push(token)
+  }
+  return output
+}
+
+export function hasReadablePersonDisplay(value: string | null | undefined): boolean {
+  return readablePersonTokens(value).length > 0
+}
+
+/**
+ * 负责人字段以最新可读姓名为准；同步链路未解析出姓名时，不能用纯数字编号
+ * 覆盖数据库中已有的姓名。
+ */
+export function preferReadableOwner(
+  existing: string | null | undefined,
+  incoming: string | null | undefined,
+): string {
+  const next = incoming?.trim() ?? ''
+  const previous = existing?.trim() ?? ''
+  if (!next) return previous
+  const nextTokens = splitPersonTokens(next)
+  if (!nextTokens.some(isNumericPersonKey)) return next
+
+  const previousReadable = readablePersonTokens(previous)
+  if (previousReadable.length === 0) return next
+  const nextReadable = readablePersonTokens(next)
+  return nextReadable.length > 0
+    ? mergePersonDisplayText(previousReadable.join(','), nextReadable.join(','))
+    : previousReadable.join(',')
+}
+
+/**
+ * 参与人允许被完整的新姓名列表更新；但如果入站列表仍含未解析编号，
+ * 则保留原有可读姓名，并合并本次已解析出的新姓名。
+ */
+export function mergeReadableParticipants(
+  existing: string | null | undefined,
+  incoming: string | null | undefined,
+): string {
+  const next = incoming?.trim() ?? ''
+  const previous = existing?.trim() ?? ''
+  if (!next) return previous
+
+  const nextTokens = splitPersonTokens(next)
+  if (!nextTokens.some(isNumericPersonKey)) return next
+
+  const previousReadable = readablePersonTokens(previous)
+  if (previousReadable.length === 0) return next
+
+  const nextReadable = readablePersonTokens(next)
+  if (nextReadable.length === 0) return previousReadable.join(',')
+  return mergePersonDisplayText(previousReadable.join(','), nextReadable.join(','))
 }

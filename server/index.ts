@@ -83,11 +83,13 @@ const pipelineTimer = setInterval(() => {
   }
 }, config.pipelineStepMs)
 
-const feishuSyncTimer = setInterval(() => {
-  void syncAllFeishuIntegrations(db, vault, 'schedule').catch((error) => {
-    console.error('飞书定时同步失败', error)
-  })
-}, config.feishuSyncIntervalMs)
+const feishuSyncTimer = config.feishuAutoSync
+  ? setInterval(() => {
+      void syncAllFeishuIntegrations(db, vault, 'schedule').catch((error) => {
+        console.error('飞书定时同步失败', error)
+      })
+    }, config.feishuSyncIntervalMs)
+  : undefined
 
 let shuttingDown = false
 
@@ -95,7 +97,7 @@ function shutdown(exitCode = 0): void {
   if (shuttingDown) return
   shuttingDown = true
   clearInterval(pipelineTimer)
-  clearInterval(feishuSyncTimer)
+  if (feishuSyncTimer) clearInterval(feishuSyncTimer)
   redirectServer?.close()
   const finish = () => {
     try {

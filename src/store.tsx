@@ -24,6 +24,7 @@ import {
   getFeishuSnapshotConfig,
   mapFeishuSnapshotItems,
   mergeFeishuSnapshot,
+  preserveFeishuSnapshotPeople,
   readCachedFeishuSnapshot,
   writeCachedFeishuSnapshot,
   type FeishuSnapshot,
@@ -172,6 +173,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<FeishuSnapshot | null>(() =>
     readCachedFeishuSnapshot(userId),
   )
+  const snapshotRef = useRef<FeishuSnapshot | null>(snapshot)
   const [pipelines, setPipelines] = useState<PipelineRun[]>([])
   const [reports, setReports] = useState<TestReport[]>([])
   const [feishuInbox, setFeishuInbox] = useState<FeishuInboxItem[]>([])
@@ -378,6 +380,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       try {
         const result = await fetchFeishuSnapshot(snapshotConfig.url)
         if (result.snapshot.items.length === 0 && !result.snapshot.syncedAt) {
+          snapshotRef.current = null
           setSnapshot(null)
           clearCachedFeishuSnapshot(userId)
           setFeishuSnapshot((current) => ({
@@ -388,14 +391,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }))
           throw new Error('飞书快照尚未生成，请先运行 npm run sync:feishu')
         }
-        setSnapshot(result.snapshot)
-        writeCachedFeishuSnapshot(result.snapshot, userId)
+        const nextSnapshot = preserveFeishuSnapshotPeople(
+          result.snapshot,
+          snapshotRef.current ?? readCachedFeishuSnapshot(userId),
+        )
+        snapshotRef.current = nextSnapshot
+        setSnapshot(nextSnapshot)
+        writeCachedFeishuSnapshot(nextSnapshot, userId)
         setFeishuSnapshot({
           configured: true,
           url: snapshotConfig.url,
           loading: false,
-          itemCount: result.snapshot.items.length,
-          lastUpdatedAt: result.snapshot.syncedAt || new Date().toISOString(),
+          itemCount: nextSnapshot.items.length,
+          lastUpdatedAt: nextSnapshot.syncedAt || new Date().toISOString(),
         })
         if (announce) {
           notify(

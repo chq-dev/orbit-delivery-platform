@@ -925,6 +925,7 @@ export async function resolveMeegleUserNames(
           config.projectKey,
           '--user-keys',
           chunk.join(','),
+          '--need-all-status',
         ],
         runner,
       )

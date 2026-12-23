@@ -688,6 +688,7 @@ test('Meegle 用户姓名解析按 20 个编号分批查询并去重', async () 
     calls.push(args)
     assert.deepEqual(args.slice(0, 2), ['user', 'search'])
     assert.equal(args[args.indexOf('--project-key') + 1], 'rjcloud')
+    assert.equal(args.includes('--need-all-status'), true)
     assert.deepEqual(args.slice(-2), ['--format', 'json'])
     const userKeys = args[args.indexOf('--user-keys') + 1].split(',')
     return result(
@@ -729,6 +730,7 @@ test('Meegle 用户姓名解析读取真实数组响应并忽略未返回的编�
         'rjcloud',
         '--user-keys',
         `${resolvedKey},${missingKey}`,
+        '--need-all-status',
         '--format',
         'json',
       ])

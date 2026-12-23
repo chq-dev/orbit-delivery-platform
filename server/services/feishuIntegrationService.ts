@@ -8,6 +8,7 @@ import type { DefectResolution, WorkItemType } from '../domain/types.js'
 import { optionalText, requiredText } from '../domain/validation.js'
 import type { CredentialVault } from '../security/vault.js'
 import { defectResolutionIssue } from '../../src/deliveryContext.js'
+import { upsertFeishuInboxItems } from './feishuInboxService.js'
 import { getExternalFeishuStatus } from './feishuIngestService.js'
 import {
   buildFeishuResolutionFields,
@@ -521,32 +522,7 @@ async function performSync(
     let archived = 0
 
     db.transaction(() => {
-      const upsert = db.prepare(
-        `INSERT INTO feishu_inbox
-          (external_id, owner_user_id, type, title, description, priority, repo_id, owner, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(owner_user_id, external_id) DO UPDATE SET
-           type = excluded.type,
-           title = excluded.title,
-           description = excluded.description,
-           priority = excluded.priority,
-           repo_id = excluded.repo_id,
-           owner = excluded.owner,
-           updated_at = excluded.updated_at`,
-      )
-      for (const item of result.items) {
-        upsert.run(
-          item.externalId,
-          dataOwnerUserId,
-          item.type,
-          item.title,
-          item.description,
-          item.priority,
-          row.default_repo_id,
-          item.owner,
-          item.updatedAt,
-        )
-      }
+      upsertFeishuInboxItems(db, dataOwnerUserId, row.default_repo_id, result.items)
       const workItems = upsertFeishuWorkItems(db, row.default_repo_id, result.items)
       const reconciled =
         result.skipped === 0 && result.items.length > 0
@@ -630,6 +606,7 @@ export async function syncAllFeishuIntegrations(
   vault: CredentialVault,
   trigger: 'manual' | 'event' | 'schedule' = 'schedule',
 ): Promise<void> {
+  if (trigger === 'schedule' && !config.feishuAutoSync) return
   const rows = db
     .prepare('SELECT DISTINCT owner_user_id FROM feishu_integrations')
     .all() as Array<{ owner_user_id: string }>

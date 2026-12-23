@@ -8,7 +8,10 @@ import { CredentialVault } from '../security/vault.js'
 import { createAccount } from '../services/accountService.js'
 import { bootstrapFeishuIntegration } from '../services/feishuBootstrapService.js'
 import { ingestFeishuWorkItems } from '../services/feishuIngestService.js'
-import { getFeishuStatus } from '../services/feishuIntegrationService.js'
+import {
+  getFeishuStatus,
+  syncAllFeishuIntegrations,
+} from '../services/feishuIntegrationService.js'
 import { createRepository } from '../services/repositoryService.js'
 import { readFeishuSnapshotFromDatabase } from '../services/feishuSnapshotService.js'
 import { importWorkItems, listWorkItems } from '../services/workItemService.js'
@@ -123,6 +126,84 @@ test('外部同步批量写入工作项并按 externalId 幂等更新', () => {
     snapshot.items.find((item) => item.externalId === 'rjcloud:story:101')?.participants,
     'Alice,Carol',
   )
+  db.close()
+})
+
+test('未解析数字编号不会覆盖工作项与收件箱中的已有人名', () => {
+  const { db, repository } = setup()
+  const ownerKey = '7160509105839292444'
+  const participantKey = '7160509105839292445'
+  const baseItem = {
+    externalId: 'rjcloud:story:151',
+    type: 'requirement',
+    title: '人员姓名保护',
+    description: '验证同步降级时不会用编号覆盖姓名',
+    priority: '高',
+    updatedAt: '2026-10-29T01:00:00.000Z',
+  } as const
+
+  ingestFeishuWorkItems(db, {
+    projectKey: 'rjcloud',
+    repoId: repository.id,
+    items: [{ ...baseItem, owner: '陈华娶', participants: '陈华娶,范起柳' }],
+  })
+
+  ingestFeishuWorkItems(db, {
+    projectKey: 'rjcloud',
+    repoId: repository.id,
+    items: [{
+      ...baseItem,
+      owner: ownerKey,
+      participants: `${ownerKey},${participantKey}`,
+      updatedAt: '2026-10-29T02:00:00.000Z',
+    }],
+  })
+
+  let item = listWorkItems(db).find((entry) => entry.externalId === baseItem.externalId)
+  let inbox = db
+    .prepare('SELECT owner FROM feishu_inbox WHERE external_id = ?')
+    .get(baseItem.externalId) as { owner: string }
+  assert.equal(item?.owner, '陈华娶')
+  assert.equal(item?.participants, '陈华娶,范起柳')
+  assert.equal(inbox.owner, '陈华娶')
+  assert.equal(
+    readFeishuSnapshotFromDatabase(db, 'rjcloud')?.items.find(
+      (entry) => entry.externalId === baseItem.externalId,
+    )?.owner,
+    '陈华娶',
+  )
+
+  ingestFeishuWorkItems(db, {
+    projectKey: 'rjcloud',
+    repoId: repository.id,
+    items: [{
+      ...baseItem,
+      owner: participantKey,
+      participants: `${participantKey},Alice`,
+      updatedAt: '2026-10-29T03:00:00.000Z',
+    }],
+  })
+  item = listWorkItems(db).find((entry) => entry.externalId === baseItem.externalId)
+  assert.equal(item?.owner, '陈华娶')
+  assert.equal(item?.participants, '陈华娶,范起柳,Alice')
+
+  ingestFeishuWorkItems(db, {
+    projectKey: 'rjcloud',
+    repoId: repository.id,
+    items: [{
+      ...baseItem,
+      owner: '范起柳',
+      participants: '范起柳,Bob',
+      updatedAt: '2026-10-29T04:00:00.000Z',
+    }],
+  })
+  item = listWorkItems(db).find((entry) => entry.externalId === baseItem.externalId)
+  inbox = db
+    .prepare('SELECT owner FROM feishu_inbox WHERE external_id = ?')
+    .get(baseItem.externalId) as { owner: string }
+  assert.equal(item?.owner, '范起柳')
+  assert.equal(item?.participants, '范起柳,Bob')
+  assert.equal(inbox.owner, '范起柳')
   db.close()
 })
 
@@ -391,6 +472,51 @@ test('外部同步模式下启动流程不会误触发后端直连同步', async
     assert.equal(result.connected, true)
     assert.equal(result.configuredFromEnvironment, false)
     assert.equal(result.sync, undefined)
+  } finally {
+    Object.assign(config, originalConfig)
+    db.close()
+  }
+})
+
+test('关闭自动同步时定时直连同步会跳过已有集成', async () => {
+  const { db, repository } = setup()
+  const now = '2026-10-29T01:00:00.000Z'
+  db.prepare(
+    `INSERT INTO feishu_integrations
+      (id, owner_user_id, project_key, plugin_id, plugin_secret_ciphertext,
+       plugin_secret_iv, plugin_secret_tag, plugin_secret_hint, user_key,
+       default_repo_id, requirement_type_key, defect_type_key, default_owner,
+       status, created_at, updated_at)
+     VALUES (?, '', ?, '', '', '', '', '', '', ?, 'story', 'issue', ?, 'active', ?, ?)`,
+  ).run('feishu-main', 'rjcloud', repository.id, '飞书同步', now, now)
+
+  const originalConfig = { ...config }
+  Object.assign(config, {
+    feishuAutoSync: false,
+    feishuAccessToken: '',
+    feishuPluginId: '',
+    feishuPluginSecret: '',
+    feishuUserKey: '',
+  })
+  try {
+    await syncAllFeishuIntegrations(
+      db,
+      new CredentialVault('ingest-test-vault-key-with-enough-length'),
+      'schedule',
+    )
+    const row = db
+      .prepare(
+        `SELECT status, last_sync_at, last_sync_status
+         FROM feishu_integrations WHERE id = 'feishu-main'`,
+      )
+      .get() as {
+        status: string
+        last_sync_at: string | null
+        last_sync_status: string | null
+      }
+    assert.equal(row.status, 'active')
+    assert.equal(row.last_sync_at, null)
+    assert.equal(row.last_sync_status, null)
   } finally {
     Object.assign(config, originalConfig)
     db.close()

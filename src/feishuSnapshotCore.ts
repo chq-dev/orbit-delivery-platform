@@ -184,14 +184,113 @@ export function mapFeishuSnapshotItems(
   return snapshot.items.map((item) => mapItem(item, snapshot, repositories))
 }
 
+export function preserveFeishuSnapshotPeople(
+  incoming: FeishuSnapshot,
+  cached: FeishuSnapshot | null | undefined,
+): FeishuSnapshot {
+  if (!cached) return incoming
+  const cachedByExternalId = new Map(
+    cached.items.map((item) => [externalIdentity(item.externalId), item]),
+  )
+  return {
+    ...incoming,
+    items: incoming.items.map((item) => {
+      const previous = cachedByExternalId.get(externalIdentity(item.externalId))
+      if (!previous) return item
+      const owner = preferCachedReadableOwner(item.owner, previous.owner)
+      const participants = preferCachedReadableParticipants(
+        item.participants,
+        previous.participants,
+      )
+      if (owner === item.owner && participants === item.participants) return item
+      return { ...item, owner, participants }
+    }),
+  }
+}
+
 export function mergeFeishuSnapshot(
   serverItems: WorkItem[],
   snapshotItems: WorkItem[],
 ): WorkItem[] {
   if (serverItems.some((item) => item.source === 'feishu')) {
-    return serverItems.map((item) =>
-      item.source === 'feishu' ? { ...item, frontendOnly: false } : item,
-    )
+    const cachedByExternalId = new Map<string, WorkItem>()
+    for (const item of snapshotItems) {
+      if (item.source !== 'feishu' || !item.externalId) continue
+      cachedByExternalId.set(externalIdentity(item.externalId), item)
+    }
+
+    return serverItems.map((item) => {
+      if (item.source !== 'feishu') return item
+      const cached = item.externalId
+        ? cachedByExternalId.get(externalIdentity(item.externalId))
+        : undefined
+      return {
+        ...item,
+        owner: preferCachedReadableOwner(item.owner, cached?.owner),
+        participants: preferCachedReadableParticipants(
+          item.participants,
+          cached?.participants,
+        ),
+        frontendOnly: false,
+      }
+    })
   }
   return snapshotItems
+}
+
+const NUMERIC_PERSON_KEY_PATTERN = /^\d{8,}$/
+
+function externalIdentity(externalId: string): string {
+  const parts = externalId.split(':').filter(Boolean)
+  return parts.length >= 2 ? parts.slice(-2).join(':') : externalId
+}
+
+function splitPersonTokens(value: string | undefined): string[] {
+  if (!value) return []
+  return value
+    .split(/[,，]/)
+    .map((token) => token.trim())
+    .filter(Boolean)
+}
+
+function readablePersonTokens(value: string | undefined): string[] {
+  const seen = new Set<string>()
+  const output: string[] = []
+  for (const token of splitPersonTokens(value)) {
+    if (NUMERIC_PERSON_KEY_PATTERN.test(token) || seen.has(token)) continue
+    seen.add(token)
+    output.push(token)
+  }
+  return output
+}
+
+function preferCachedReadableOwner(
+  serverOwner: string,
+  cachedOwner: string | undefined,
+): string {
+  const serverTokens = splitPersonTokens(serverOwner)
+  if (!serverTokens.some((token) => NUMERIC_PERSON_KEY_PATTERN.test(token))) {
+    return serverOwner
+  }
+  const cachedReadable = readablePersonTokens(cachedOwner)
+  if (cachedReadable.length === 0) return serverOwner
+  const serverReadable = readablePersonTokens(serverOwner)
+  if (serverReadable.length === 0) return cachedReadable.join(',')
+  return [...new Set([...cachedReadable, ...serverReadable])].join(',')
+}
+
+function preferCachedReadableParticipants(
+  serverParticipants: string | undefined,
+  cachedParticipants: string | undefined,
+): string | undefined {
+  if (!serverParticipants) return serverParticipants
+  const serverTokens = splitPersonTokens(serverParticipants)
+  if (!serverTokens.some((token) => NUMERIC_PERSON_KEY_PATTERN.test(token))) {
+    return serverParticipants
+  }
+  const cachedReadable = readablePersonTokens(cachedParticipants)
+  if (cachedReadable.length === 0) return serverParticipants
+  const serverReadable = readablePersonTokens(serverParticipants)
+  if (serverReadable.length === 0) return cachedReadable.join(',')
+  return [...new Set([...cachedReadable, ...serverReadable])].join(',')
 }

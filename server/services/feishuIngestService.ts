@@ -6,6 +6,7 @@ import { notFound, unprocessable } from '../domain/errors.js'
 import { formatDisplayTime, nowIso } from '../domain/time.js'
 import type { Priority, WorkItemStatus, WorkItemType } from '../domain/types.js'
 import { oneOf, optionalText, requiredText } from '../domain/validation.js'
+import { upsertFeishuInboxItems } from './feishuInboxService.js'
 import {
   reconcileFeishuWorkItems,
   upsertFeishuWorkItems,
@@ -115,32 +116,7 @@ export function ingestFeishuWorkItems(
   const items = rawItems.map((item) => normalizeItem(item, projectKey))
   const now = nowIso()
   const result = db.transaction(() => {
-    const upsertInbox = db.prepare(
-      `INSERT INTO feishu_inbox
-        (external_id, owner_user_id, type, title, description, priority, repo_id, owner, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(owner_user_id, external_id) DO UPDATE SET
-         type = excluded.type,
-         title = excluded.title,
-         description = excluded.description,
-         priority = excluded.priority,
-         repo_id = excluded.repo_id,
-         owner = excluded.owner,
-         updated_at = excluded.updated_at`,
-    )
-    for (const item of items) {
-      upsertInbox.run(
-        item.externalId,
-        ownerUserId,
-        item.type,
-        item.title,
-        item.description,
-        item.priority,
-        repoId,
-        item.owner,
-        item.updatedAt,
-      )
-    }
+    upsertFeishuInboxItems(db, ownerUserId, repoId, items)
 
     const upserted = upsertFeishuWorkItems(db, repoId, items)
     const reconciled = reconcile

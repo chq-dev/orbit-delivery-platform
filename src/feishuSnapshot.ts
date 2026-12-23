@@ -7,6 +7,7 @@ import {
 export {
   mapFeishuSnapshotItems,
   mergeFeishuSnapshot,
+  preserveFeishuSnapshotPeople,
   parseFeishuSnapshot,
   type FeishuSnapshot,
   type FeishuSnapshotItem,
