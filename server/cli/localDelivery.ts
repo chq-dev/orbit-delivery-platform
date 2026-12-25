@@ -31,6 +31,7 @@ import {
   requirementDeliveryContextIssue,
 } from '../../src/deliveryContext'
 import { describeFetchError } from '../domain/network.js'
+import { configurePlatformHttpClient } from '../domain/platformHttp.js'
 import {
   deliveryCodeFiles,
   normalizeDeliveryPath,
@@ -59,6 +60,7 @@ import {
 import {
   buildCodexExecArgs,
   fetchJsonWithRetry,
+  loadPreloadedDeliveryBootstrap,
   resolveLocalDeliveryBranch,
   supportsLocalDeliveryContract,
 } from '../services/localDeliveryAgentService.js'
@@ -95,6 +97,9 @@ const resolutionTimeoutMs = positiveInteger(
   process.env.LOCAL_DELIVERY_RESOLUTION_TIMEOUT_MS,
   10 * 60_000,
 )
+
+// 保证本进程的所有平台请求（含失败流水线回写）都使用受信 CA 与较宽松的连接超时。
+configurePlatformHttpClient()
 
 function writeDeliveryLog(
   path: string,
@@ -398,6 +403,20 @@ function validateCheckout(localPath: string, configuredBranch?: string) {
     dirty,
     head,
     remote: remote.stdout,
+  }
+}
+
+interface PreloadedDeliveryBootstrap {
+  repositories: Repository[]
+  context: WorkItemDeliveryContextData
+}
+
+function preloadedDeliveryBootstrap(): PreloadedDeliveryBootstrap | undefined {
+  const bootstrap = loadPreloadedDeliveryBootstrap()
+  if (!bootstrap) return undefined
+  return {
+    repositories: bootstrap.repositories as unknown as Repository[],
+    context: bootstrap.deliveryContext as unknown as WorkItemDeliveryContextData,
   }
 }
 
@@ -1353,10 +1372,13 @@ async function main(): Promise<void> {
   }
   console.log('LOCAL_DELIVERY_STAGE:connectivity')
 
-  const [repositories, context] = await Promise.all([
-    fetchRepositories(args.api),
-    fetchDeliveryContext(args.api, args.workItem),
-  ])
+  const preloaded = preloadedDeliveryBootstrap()
+  const [repositories, context] = preloaded
+    ? [preloaded.repositories, preloaded.context]
+    : await Promise.all([
+        fetchRepositories(args.api),
+        fetchDeliveryContext(args.api, args.workItem),
+      ])
   const stagedScreenshots = stagedDeliveryScreenshotPaths()
   const item = context.workItem
   if (!item || item.id !== args.workItem) throw new Error(`平台中不存在工作项 ${args.workItem}`)

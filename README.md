@@ -203,6 +203,10 @@ FEISHU_AGENT_HEARTBEAT_INTERVAL_MS=10000
 `FEISHU_AGENT_TLS_SERVER_NAME` 用于证书主机名与连接地址不一致的固定入口；证书到期或链变化后应更新
 CA 文件，不能把该配置当作绕过过期证书的永久方案。
 
+`deliver:local`、`sync:feishu` 等独立命令同样会读取上述 TLS 配置（也可使用平台变量
+`PLATFORM_TLS_CA_PATH`、`PLATFORM_TLS_SERVER_NAME`，优先级高于代理变量），只信任指定 CA 而不关闭
+证书校验；连接超时默认 30000ms，可通过 `PLATFORM_CONNECT_TIMEOUT_MS` 调整。
+
 如果不同客户端上同一仓库的绝对路径不同，不要让平台路径代表所有机器。可在对应客户端的代理
 配置 `~/.config/orbit/feishu-sync.json` 中增加 `repoPaths`：
 
@@ -645,6 +649,11 @@ Codex 退出后由 runner 检查非 Markdown 代码变更、设计报告和集�
 `POST /api/pipelines/local`，平台会按现有规则更新工作项交付状态并处理飞书缺陷解决回写。
 一键执行无论成功、失败，还是因未启用自动提交而没有创建提交，都会写入一条流水线记录；
 失败记录保留实际失败阶段和原始错误，便于在「交付流水线」中追溯本次代码修订。
+
+本机代理执行一键交付时，会把连通性校验阶段已经读取的仓库配置与交付上下文（含需求拆解、设计稿、
+截图等）以 `0600` 权限写入临时 JSON，并通过 `ORBIT_DELIVERY_BOOTSTRAP_FILE` 传给 `deliver:local`；
+子进程读取后立即删除该文件，避免重复请求平台导致瞬时连接超时。手工直接运行 `deliver:local` 时
+没有这个变量，脚本仍会自行读取平台，并使用与代理相同的 TLS 配置。
 
 该 skill 强制使用本地命令/API、工作区文件或本地导入队列，并要求在 `web/` 或 `lua/` 下遵守最近的 `AGENTS.md`。
 本地编译上传优先直接执行项目原生命令：Web 读取 `web/package.json` 的构建脚本，Lua 读取

@@ -10,7 +10,10 @@ import {
   buildFeishuSnapshot,
   writeFeishuSnapshot,
 } from '../services/feishuSnapshotService.js'
+import { configurePlatformHttpClient } from '../domain/platformHttp.js'
 import type { SyncedFeishuWorkItem } from '../services/workItemService.js'
+
+configurePlatformHttpClient()
 
 interface SyncState {
   lastSuccessfulSyncAt?: string

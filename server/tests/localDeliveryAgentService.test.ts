@@ -11,7 +11,9 @@ import {
   failedDeliveryStageIndex,
   fetchJsonWithRetry,
   localDeliveryBootstrapEndpoints,
+  loadPreloadedDeliveryBootstrap,
   parseLocalDeliveryAgentRequest,
+  parsePreloadedLocalDeliveryBootstrap,
   resolveLocalDeliveryBranch,
   resolveLocalDeliveryFailureStep,
   resolveLocalDeliveryTarget,
@@ -458,4 +460,113 @@ test('交付超时按已进入的阶段生成可分类的失败信息', () => {
     ),
     'writeback',
   )
+})
+
+test('本机代理预取的仓库与交付上下文可直接复用并保留仓库完整字段', () => {
+  const bootstrap = parsePreloadedLocalDeliveryBootstrap({
+    repositories: [
+      {
+        id: 'repo-2',
+        name: 'ryapp',
+        localPath: '/Users/chenhuaqu/ryapp/ryapp',
+        buildEnabled: true,
+        deviceType: 'AP',
+      },
+    ],
+    deliveryContext: {
+      workItem: { id: 'BUG-13968', type: 'defect', title: '测试缺陷' },
+      requirementBreakdown: '',
+      designReference: '',
+      defectNote: '复现步骤',
+    },
+  })
+  assert.equal(bootstrap.repositories.length, 1)
+  assert.equal(bootstrap.repositories[0].buildEnabled, true)
+  assert.equal(bootstrap.deliveryContext.workItem.id, 'BUG-13968')
+  assert.equal(bootstrap.deliveryContext.defectNote, '复现步骤')
+})
+
+test('预取数据缺少仓库数组或工作项时抛出格式错误供调用方回退', () => {
+  assert.throws(
+    () => parsePreloadedLocalDeliveryBootstrap(null),
+    /预取的交付数据格式不正确/,
+  )
+  assert.throws(
+    () => parsePreloadedLocalDeliveryBootstrap({ repositories: {}, deliveryContext: {} }),
+    /预取的仓库配置格式不正确/,
+  )
+  assert.throws(
+    () => parsePreloadedLocalDeliveryBootstrap({ repositories: [], deliveryContext: {} }),
+    /预取的工作项数据格式不正确/,
+  )
+  assert.throws(
+    () => parsePreloadedLocalDeliveryBootstrap({ repositories: [], deliveryContext: { workItem: [] } }),
+    /预取的工作项数据格式不正确/,
+  )
+})
+
+test('预取文件有效时读取后删除临时文件并清理环境变量', () => {
+  const env: NodeJS.ProcessEnv = {
+    ORBIT_DELIVERY_BOOTSTRAP_FILE: '/tmp/orbit-delivery-bootstrap/bootstrap.json',
+  }
+  let removed = ''
+  const loaded = loadPreloadedDeliveryBootstrap(env, {
+    readFile: () =>
+      JSON.stringify({
+        repositories: [{ id: 'repo-2', localPath: '/Users/chenhuaqu/ryapp/ryapp' }],
+        deliveryContext: { workItem: { id: 'BUG-13968' } },
+      }),
+    removeFile: (path) => {
+      removed = path
+    },
+  })
+  assert.equal(loaded?.repositories[0].id, 'repo-2')
+  assert.equal(loaded?.deliveryContext.workItem.id, 'BUG-13968')
+  assert.equal(removed, '/tmp/orbit-delivery-bootstrap/bootstrap.json')
+  assert.equal(env.ORBIT_DELIVERY_BOOTSTRAP_FILE, undefined)
+})
+
+test('预取文件损坏或结构无效时回退到平台读取并清理临时文件', () => {
+  const warnings: string[] = []
+  const env: NodeJS.ProcessEnv = { ORBIT_DELIVERY_BOOTSTRAP_FILE: '/tmp/orbit-bootstrap.json' }
+  let removed = ''
+  const invalid = loadPreloadedDeliveryBootstrap(env, {
+    readFile: () => JSON.stringify({ repositories: [], deliveryContext: {} }),
+    removeFile: (path) => {
+      removed = path
+    },
+    warn: (message) => warnings.push(message),
+  })
+  assert.equal(invalid, undefined)
+  assert.equal(removed, '/tmp/orbit-bootstrap.json')
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /本机代理预取的交付数据不可用/)
+  assert.equal(env.ORBIT_DELIVERY_BOOTSTRAP_FILE, undefined)
+
+  const broken = loadPreloadedDeliveryBootstrap(
+    { ORBIT_DELIVERY_BOOTSTRAP_FILE: '/tmp/orbit-bootstrap-broken.json' },
+    {
+      readFile: () => '{not json',
+      removeFile: () => undefined,
+      warn: () => undefined,
+    },
+  )
+  assert.equal(broken, undefined)
+})
+
+test('未提供预取文件时不读取平台数据也不产生告警', () => {
+  let warned = false
+  const loaded = loadPreloadedDeliveryBootstrap(
+    {},
+    {
+      readFile: () => {
+        throw new Error('不应读取文件')
+      },
+      warn: () => {
+        warned = true
+      },
+    },
+  )
+  assert.equal(loaded, undefined)
+  assert.equal(warned, false)
 })

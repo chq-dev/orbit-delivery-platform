@@ -1,3 +1,4 @@
+import { readFileSync, rmSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { describeFetchError } from '../domain/network.js'
 import { unprocessable } from '../domain/errors.js'
@@ -165,6 +166,65 @@ export interface LocalDeliveryBootstrapWorkItem {
 export interface LocalDeliveryBootstrap {
   repositories: LocalDeliveryBootstrapRepository[]
   workItems: LocalDeliveryBootstrapWorkItem[]
+  deliveryContext?: unknown
+}
+
+export interface PreloadedLocalDeliveryBootstrap {
+  repositories: Array<Record<string, unknown>>
+  deliveryContext: Record<string, unknown> & {
+    workItem: Record<string, unknown>
+  }
+}
+
+export interface PreloadedDeliveryBootstrapDeps {
+  readFile: (path: string) => string
+  removeFile: (path: string) => void
+  warn: (message: string) => void
+}
+
+export function parsePreloadedLocalDeliveryBootstrap(
+  value: unknown,
+): PreloadedLocalDeliveryBootstrap {
+  if (!isRecord(value)) {
+    throw new Error('本机代理预取的交付数据格式不正确')
+  }
+  if (!Array.isArray(value.repositories)) {
+    throw new Error('本机代理预取的仓库配置格式不正确')
+  }
+  if (!isRecord(value.deliveryContext) || !isRecord(value.deliveryContext.workItem)) {
+    throw new Error('本机代理预取的工作项数据格式不正确')
+  }
+  return {
+    repositories: value.repositories.filter(isRecord),
+    deliveryContext: value.deliveryContext as Record<string, unknown> & {
+      workItem: Record<string, unknown>
+    },
+  }
+}
+
+export function loadPreloadedDeliveryBootstrap(
+  env: NodeJS.ProcessEnv = process.env,
+  deps: Partial<PreloadedDeliveryBootstrapDeps> = {},
+): PreloadedLocalDeliveryBootstrap | undefined {
+  const path = env.ORBIT_DELIVERY_BOOTSTRAP_FILE?.trim()
+  delete env.ORBIT_DELIVERY_BOOTSTRAP_FILE
+  if (!path) return undefined
+  const readFile = deps.readFile ?? ((file: string) => readFileSync(file, 'utf8'))
+  const removeFile = deps.removeFile ?? ((file: string) => rmSync(file, { force: true }))
+  const warn = deps.warn ?? ((message: string) => console.warn(message))
+  try {
+    return parsePreloadedLocalDeliveryBootstrap(JSON.parse(readFile(path)) as unknown)
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    warn(`提示：本机代理预取的交付数据不可用（${reason}），将重新读取平台`)
+    return undefined
+  } finally {
+    try {
+      removeFile(path)
+    } catch {
+      // 代理会在交付结束后清理整个临时目录。
+    }
+  }
 }
 
 export interface LocalDeliveryTarget {

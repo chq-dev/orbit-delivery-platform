@@ -26,7 +26,6 @@ import {
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { homedir, hostname, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
-import { Agent, setGlobalDispatcher } from 'undici'
 import {
   parseFeishuAgentConfig,
   parseFeishuAgentRepoPaths,
@@ -36,6 +35,7 @@ import {
   type FeishuAgentStoredConfig,
 } from '../services/feishuAgentConfig.js'
 import { codexBinaryError, resolveCodexBinary } from '../services/codexBinaryService.js'
+import { configurePlatformHttpClient } from '../domain/platformHttp.js'
 import {
   buildFeishuMcpLoginCommand,
   feishuMcpCredentialEnv,
@@ -251,20 +251,7 @@ const pairingPlatformBaseUrl = (
 ).replace(/\/$/, '')
 const pairingProjectKey = process.env.FEISHU_PROJECT_KEY?.trim() || 'rjcloud'
 const pairingStatePath = `${configPath}.pairing`
-const platformTlsCaPath = process.env.FEISHU_AGENT_TLS_CA_PATH?.trim()
-const platformTlsServerName = process.env.FEISHU_AGENT_TLS_SERVER_NAME?.trim()
-const platformTlsCa = platformTlsCaPath ? readFileSync(resolve(platformTlsCaPath)) : undefined
-
-if (platformTlsCa || platformTlsServerName) {
-  setGlobalDispatcher(
-    new Agent({
-      connect: {
-        ...(platformTlsCa ? { ca: platformTlsCa } : {}),
-        ...(platformTlsServerName ? { servername: platformTlsServerName } : {}),
-      },
-    }),
-  )
-}
+configurePlatformHttpClient()
 const allowedOrigins = new Set(
   (
     process.env.FEISHU_AGENT_ALLOWED_ORIGINS ||
@@ -1107,12 +1094,13 @@ async function fetchDeliveryBootstrap(
   const workItem = contextPayload.workItem
   return {
     repositories: repositoriesPayload.filter(isRecord).map((repository) => ({
+      ...repository,
       id: text(repository.id),
       name: optionalText(repository.name),
       url: optionalText(repository.url),
       branch: optionalText(repository.branch),
       localPath: optionalText(repository.localPath),
-    })),
+    })) as unknown as LocalDeliveryBootstrap['repositories'],
     workItems: [
       {
         id: text(workItem.id),
@@ -1124,6 +1112,7 @@ async function fetchDeliveryBootstrap(
         branch: optionalText(workItem.branch),
       },
     ],
+    deliveryContext: contextPayload,
   }
 }
 
@@ -1247,6 +1236,7 @@ function localDeliveryEnvironment(
   config: FeishuAgentStoredConfig,
   deliveryJobId?: string,
   screenshotPaths: string[] = [],
+  bootstrapFile?: string,
 ): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
@@ -1255,8 +1245,12 @@ function localDeliveryEnvironment(
     ...(deliveryJobId ? { ORBIT_DELIVERY_JOB_ID: deliveryJobId } : {}),
   }
   delete environment.ORBIT_DELIVERY_SCREENSHOTS
+  delete environment.ORBIT_DELIVERY_BOOTSTRAP_FILE
   if (screenshotPaths.length > 0) {
     environment.ORBIT_DELIVERY_SCREENSHOTS = JSON.stringify(screenshotPaths)
+  }
+  if (bootstrapFile) {
+    environment.ORBIT_DELIVERY_BOOTSTRAP_FILE = bootstrapFile
   }
   for (const key of [
     'FEISHU_INGEST_TOKEN',
@@ -1573,6 +1567,8 @@ async function executeLocalDelivery(
   screenshotPaths: string[],
 ): Promise<void> {
   let temporaryCheckoutRoot = ''
+  let deliveryBootstrapDir = ''
+  let deliveryBootstrapFile = ''
   let lastExecutorStage: LocalDeliveryExecutionStage | undefined
   try {
     job.steps = createLocalDeliveryAgentSteps()
@@ -1593,6 +1589,18 @@ async function executeLocalDelivery(
 
     job.stage = '读取平台工作项与仓库配置'
     const bootstrap = await fetchDeliveryBootstrap(job, config, request.workItemId)
+    if (bootstrap.deliveryContext) {
+      deliveryBootstrapDir = mkdtempSync(join(tmpdir(), 'orbit-delivery-bootstrap-'))
+      deliveryBootstrapFile = join(deliveryBootstrapDir, 'bootstrap.json')
+      writeFileSync(
+        deliveryBootstrapFile,
+        JSON.stringify({
+          repositories: bootstrap.repositories,
+          deliveryContext: bootstrap.deliveryContext,
+        }),
+        { mode: 0o600 },
+      )
+    }
     setStep(job, 'platform', 'success', '已读取工作项与仓库配置')
     const configuredRepository = bootstrap.repositories.find((entry) => entry.id === request.repoId)
     let repoPaths = config.repoPaths
@@ -1680,7 +1688,12 @@ async function executeLocalDelivery(
             ...(args.indexOf('--') >= 0 ? args.slice(args.indexOf('--') + 1) : args),
           ]
         : args,
-      localDeliveryEnvironment(config, job.commandId ?? job.id, screenshotPaths),
+      localDeliveryEnvironment(
+        config,
+        job.commandId ?? job.id,
+        screenshotPaths,
+        deliveryBootstrapFile || undefined,
+      ),
       deliveryTimeoutMs,
         (line) => {
           const executorStage = line.match(
@@ -1818,6 +1831,13 @@ async function executeLocalDelivery(
     job.status = 'failed'
     job.error = message
   } finally {
+    if (deliveryBootstrapDir) {
+      try {
+        rmSync(deliveryBootstrapDir, { recursive: true, force: true })
+      } catch {
+        // The per-user temp directory will be cleaned up by the OS if removal fails.
+      }
+    }
     if (temporaryCheckoutRoot) {
       let cleaned = false
       try {
